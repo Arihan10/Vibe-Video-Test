@@ -51,9 +51,18 @@ function StudioContent() {
     const transcript = await convertTranscript();
     setTranscript(transcript);
 
-    // Create a new edit data with the uploaded video
+    // Create a new edit data with the uploaded video using segment-based architecture
+    const segmentId = 'segment_uploaded_1';
     const newEditData = {
       duration: duration,
+      segments: [
+        {
+          id: segmentId,
+          src: videoUrl,
+          sourceStart: 0,
+          sourceEnd: duration,
+        },
+      ],
       layers: [
         {
           id: 'Video',
@@ -61,9 +70,7 @@ function StudioContent() {
           clips: [
             {
               id: 'Uploaded Video',
-              src: videoUrl,
-              sourceStart: 0,
-              sourceEnd: duration,
+              segmentId: segmentId,
               timelineStart: 0,
               timelineEnd: duration,
               transform: { x: 0, y: 0, scale: 1, rotation: 0 },

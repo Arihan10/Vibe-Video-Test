@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import type { EditData, Clip, Transcript } from '@/lib/types';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import type { EditData, Clip, Transcript, Segment } from '@/lib/types';
 import sampleEditData from '@/lib/sampleEdit.json';
 import sampleTranscript from '@/lib/sampleTranscript.json';
 
@@ -12,6 +12,7 @@ interface EditorState {
   transcript: Transcript;
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
   getActiveClip: (time: number) => Clip | null;
+  getSegment: (segmentId: string) => Segment | undefined;
   selectClip: (layerId: string | null, clipId: string | null) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
@@ -19,8 +20,56 @@ interface EditorState {
 
 const EditorContext = createContext<EditorState | undefined>(undefined);
 
+// Migrate legacy clip data to segment-based architecture
+function migrateLegacyData(data: EditData): EditData {
+  // If already has segments, return as-is
+  if (data.segments && data.segments.length > 0) {
+    console.log('✅ Using existing segments:', data.segments.map(s => `${s.id} (${s.src} ${s.sourceStart}-${s.sourceEnd})`));
+    return data;
+  }
+
+  const segments: Segment[] = [];
+  const segmentMap = new Map<string, string>(); // key: src+start+end, value: segmentId
+
+  console.log('🔄 Migrating legacy data to segment-based architecture...');
+
+  // Scan all clips and extract unique segments
+  data.layers.forEach(layer => {
+    layer.clips.forEach(clip => {
+      if (clip.src && clip.sourceStart !== undefined && clip.sourceEnd !== undefined) {
+        const key = `${clip.src}:${clip.sourceStart}:${clip.sourceEnd}`;
+
+        if (!segmentMap.has(key)) {
+          const segmentId = `segment_${segments.length + 1}`;
+          segments.push({
+            id: segmentId,
+            src: clip.src,
+            sourceStart: clip.sourceStart,
+            sourceEnd: clip.sourceEnd,
+          });
+          segmentMap.set(key, segmentId);
+          console.log(`  📦 Created ${segmentId}: ${clip.src} [${clip.sourceStart}s-${clip.sourceEnd}s]`);
+        }
+
+        // Update clip to reference segment
+        clip.segmentId = segmentMap.get(key)!;
+        console.log(`  🔗 Clip ${clip.id} → ${clip.segmentId}`);
+      }
+    });
+  });
+
+  console.log(`✅ Migration complete: ${segments.length} segments created`);
+
+  return {
+    ...data,
+    segments,
+  };
+}
+
 export function EditorProvider({ children }: { children: React.ReactNode }) {
-  const [editData, setEditData] = useState<EditData>(sampleEditData as EditData);
+  const [editData, setEditData] = useState<EditData>(() =>
+    migrateLegacyData(sampleEditData as EditData)
+  );
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<Transcript>(sampleTranscript as Transcript);
@@ -57,6 +106,14 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setSelectedClipId(clipId);
   }, []);
 
+  const getSegment = useCallback((segmentId: string): Segment | undefined => {
+    return editData.segments?.find(seg => seg.id === segmentId);
+  }, [editData.segments]);
+
+  const wrappedSetEditData = useCallback((data: EditData) => {
+    setEditData(migrateLegacyData(data));
+  }, []);
+
   const value: EditorState = {
     editData,
     selectedClipId,
@@ -64,8 +121,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     transcript,
     updateClip,
     getActiveClip,
+    getSegment,
     selectClip,
-    setEditData,
+    setEditData: wrappedSetEditData,
     setTranscript,
   };
 

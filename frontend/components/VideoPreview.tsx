@@ -9,14 +9,13 @@ import { registerRenderSurface } from '@/lib/player-api';
 
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const videoPoolRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const videoPoolRef = useRef<Map<string, HTMLVideoElement>>(new Map()); // Keyed by segment ID
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
-  const renderFrameAnimationRef = useRef<number | null>(null);
-  const activeClipRef = useRef<ReturnType<typeof getActiveClip>>(null);
-  const lastSyncTimeRef = useRef<number>(0);
+  const activeVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lastTimeRef = useRef<number>(0);
 
   const { currentTime, isPlaying, play, pause, renderSurface, setCurrentTime } = usePlayer();
-  const { getActiveClip, editData } = useEditor();
+  const { getActiveClip, getSegment, editData } = useEditor();
 
   const width = 540;
   const height = 960;
@@ -33,124 +32,104 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     }
 
     return () => {
-      if (rendererRef.current) {
-        rendererRef.current.dispose();
-        rendererRef.current = null;
-      }
+      rendererRef.current?.dispose();
+      rendererRef.current = null;
     };
-  }, [width, height]);
+  }, []);
 
-  // Preload all unique video sources
+  // Preload video pool (one video element per segment)
   useEffect(() => {
-    const uniqueSources = new Set<string>();
+    const videoPool = videoPoolRef.current;
+    const segments = editData.segments || [];
 
-    // Collect all unique video sources from editData
-    editData.layers.forEach(layer => {
-      layer.clips.forEach(clip => {
-        if (clip.src && clip.src !== '/placeholder-video.mp4') {
-          uniqueSources.add(clip.src);
-        }
-      });
+    // Create video elements for each segment
+    segments.forEach(segment => {
+      if (videoPool.has(segment.id)) return;
+
+      // Create and configure video element
+      const video = document.createElement('video');
+      video.playsInline = true;
+      video.muted = true;
+      video.preload = 'auto';
+      video.crossOrigin = 'anonymous';
+
+      const videoSrc = segment.src.startsWith('blob:') || segment.src.startsWith('http')
+        ? segment.src
+        : window.location.origin + segment.src;
+
+      video.src = videoSrc;
+      video.load();
+
+      videoPool.set(segment.id, video);
     });
 
-    // Create video elements for each unique source
-    uniqueSources.forEach(src => {
-      if (!videoPoolRef.current.has(src)) {
-        const video = document.createElement('video');
-        video.playsInline = true;
-        video.muted = true;
-        video.preload = 'auto';
-        video.crossOrigin = 'anonymous';
-
-        // Set source
-        const videoSrc = src.startsWith('blob:') || src.startsWith('http')
-          ? src
-          : window.location.origin + src;
-
-        video.src = videoSrc;
-        video.load();
-
-        // Add error handler
-        video.onerror = () => {
-          console.error('Video failed to load:', src, video.error);
-        };
-
-        // Log when video is ready
-        video.onloadeddata = () => {
-          console.log('Video preloaded:', src);
-        };
-
-        videoPoolRef.current.set(src, video);
-      }
-    });
-
-    // Cleanup removed sources
-    const currentSources = Array.from(videoPoolRef.current.keys());
-    currentSources.forEach(src => {
-      if (!uniqueSources.has(src)) {
-        const video = videoPoolRef.current.get(src);
+    // Remove old video elements for deleted segments
+    const segmentIds = new Set(segments.map(s => s.id));
+    Array.from(videoPool.keys()).forEach(segmentId => {
+      if (!segmentIds.has(segmentId)) {
+        const video = videoPool.get(segmentId);
         if (video) {
           video.src = '';
           video.load();
         }
-        videoPoolRef.current.delete(src);
+        videoPool.delete(segmentId);
       }
     });
 
-    // Cleanup on unmount
     return () => {
-      videoPoolRef.current.forEach(video => {
+      videoPool.forEach(video => {
         video.src = '';
         video.load();
       });
-      videoPoolRef.current.clear();
+      videoPool.clear();
     };
-  }, [editData]);
+  }, [editData.segments]);
 
-  // Get the video element for the active clip
-  const getVideoForClip = useCallback((clip: ReturnType<typeof getActiveClip>) => {
-    if (!clip) return null;
-    return videoPoolRef.current.get(clip.src) || null;
-  }, []);
-
-  // Render a single frame
+  // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
-    const canvas = canvasRef.current;
     const renderer = rendererRef.current;
+    if (!renderer) return;
 
-    if (!canvas || !renderer) return;
-
-    // Get active clip at current time
     const activeClip = getActiveClip(currentTime);
 
     if (activeClip) {
-      const video = getVideoForClip(activeClip);
+      const segment = getSegment(activeClip.segmentId);
+      if (!segment) return;
 
-      if (video && video.readyState >= video.HAVE_CURRENT_DATA) {
-        // Render video with transforms
-        renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0);
-      } else {
-        // Video not ready yet - keep last frame (don't clear)
-        // This prevents flashing during transitions
+      const video = videoPoolRef.current.get(segment.id);
+      if (!video || video.readyState < video.HAVE_CURRENT_DATA) return;
+
+      // Calculate the exact source time this clip should be at
+      const expectedSourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
+
+      // Verify video is at correct position (within 0.05s tolerance)
+      const timeDiff = Math.abs(video.currentTime - expectedSourceTime);
+      if (timeDiff > 0.05 && !isPlaying) {
+        // If paused and video is not at correct position, seek it
+        video.currentTime = expectedSourceTime;
+        return; // Don't render this frame, wait for seek to complete
       }
+
+      // Render the current frame
+      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0);
     } else {
-      // No active clip - clear canvas
       renderer.clear();
     }
-  }, [currentTime, getActiveClip, getVideoForClip]);
+  }, [currentTime, isPlaying, getActiveClip, getSegment]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
     const activeClip = getActiveClip(time);
     if (!activeClip) return;
 
-    const video = getVideoForClip(activeClip);
+    const segment = getSegment(activeClip.segmentId);
+    if (!segment) return;
+
+    const video = videoPoolRef.current.get(segment.id);
     if (!video) return;
 
-    const clipProgress = time - activeClip.timelineStart;
-    const sourceTime = activeClip.sourceStart + clipProgress;
+    const sourceTime = segment.sourceStart + (time - activeClip.timelineStart);
 
-    // Seek to the correct time
     if (Math.abs(video.currentTime - sourceTime) > 0.1) {
       video.currentTime = sourceTime;
       await new Promise<void>((resolve) => {
@@ -163,132 +142,153 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     }
 
     await renderFrame();
-  }, [getActiveClip, getVideoForClip, renderFrame]);
+  }, [getActiveClip, getSegment, renderFrame]);
 
   // Expose RenderSurface interface
-  const renderSurfaceImpl: RenderSurface = {
+  useImperativeHandle(ref, () => ({
     canvas: canvasRef.current!,
     width,
     height,
     seek,
     renderFrame,
-  };
+  }), [seek, renderFrame]);
 
-  useImperativeHandle(ref, () => renderSurfaceImpl, [width, height, seek, renderFrame]);
-
-  // Register with PlayerContext and global API
+  // Register with global API
   useEffect(() => {
-    if (canvasRef.current) {
-      const surface: RenderSurface = {
-        canvas: canvasRef.current,
-        width,
-        height,
-        seek,
-        renderFrame,
-      };
+    if (!canvasRef.current) return;
 
-      renderSurface.current = surface;
-      registerRenderSurface(surface);
-    }
+    const surface: RenderSurface = {
+      canvas: canvasRef.current,
+      width,
+      height,
+      seek,
+      renderFrame,
+    };
+
+    const surfaceRef = renderSurface;
+    surfaceRef.current = surface;
+    registerRenderSurface(surface);
 
     return () => {
-      renderSurface.current = null;
+      surfaceRef.current = null;
       registerRenderSurface(null);
     };
-  }, [renderSurface, width, height, seek, renderFrame]);
+  }, [renderSurface, seek, renderFrame]);
 
-  // Handle clip changes and seeking
+  // Handle playback state and time synchronization
   useEffect(() => {
     const activeClip = getActiveClip(currentTime);
+
     if (!activeClip) {
-      activeClipRef.current = null;
+      // No active clip - pause all videos
+      videoPoolRef.current.forEach(v => v.pause());
+      activeVideoRef.current = null;
       return;
     }
 
-    const video = getVideoForClip(activeClip);
+    const segment = getSegment(activeClip.segmentId);
+    if (!segment) return;
+
+    const video = videoPoolRef.current.get(segment.id);
     if (!video) return;
 
-    const clipProgress = currentTime - activeClip.timelineStart;
-    const sourceTime = activeClip.sourceStart + clipProgress;
+    // Calculate exact source time for this clip at current timeline position
+    const sourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
 
-    // Check if clip changed
-    const clipChanged = activeClipRef.current?.id !== activeClip.id;
+    // Check if video element changed (switching between segments)
+    const videoChanged = activeVideoRef.current !== video;
+    const needsSeek = videoChanged ||
+                      (!isPlaying && Math.abs(currentTime - lastTimeRef.current) > 0.5) ||
+                      Math.abs(video.currentTime - sourceTime) > 0.1;
 
-    // Check if user seeked (large time jump)
-    const timeSinceLastSync = Math.abs(currentTime - lastSyncTimeRef.current);
-    const userSeeked = timeSinceLastSync > 1.0;
-
-    if (clipChanged) {
-      activeClipRef.current = activeClip;
-      lastSyncTimeRef.current = currentTime;
+    if (needsSeek) {
+      // Force video to exact position
+      console.log(`🎯 Seeking ${activeClip.id} (segment: ${segment.id}) to source time: ${sourceTime.toFixed(2)}s`);
       video.currentTime = sourceTime;
-      console.log('Clip changed to:', activeClip.id, 'seeking to:', sourceTime);
-    } else if (userSeeked) {
-      lastSyncTimeRef.current = currentTime;
-      video.currentTime = sourceTime;
-      console.log('User seeked to:', currentTime, 'video time:', sourceTime);
+      lastTimeRef.current = currentTime;
     }
-  }, [currentTime, getActiveClip, getVideoForClip]);
 
-  // Handle play/pause and video sync
-  useEffect(() => {
-    const activeClip = getActiveClip(currentTime);
-    if (!activeClip) return;
+    // Update active video reference
+    if (videoChanged) {
+      // Pause the old video before switching
+      if (activeVideoRef.current && !activeVideoRef.current.paused) {
+        activeVideoRef.current.pause();
+      }
+      console.log(`🔄 Switching to clip: ${activeClip.id}, segment: ${segment.id}`);
+      activeVideoRef.current = video;
+    }
 
-    const video = getVideoForClip(activeClip);
-    if (!video) return;
-
+    // Handle play/pause
     if (isPlaying) {
-      // Start playing
+      // Ensure all other videos are paused
+      videoPoolRef.current.forEach(v => {
+        if (v !== video && !v.paused) v.pause();
+      });
+
+      // Play current video
       if (video.paused) {
         video.play().catch(() => {});
       }
 
-      // Pause all other videos
-      videoPoolRef.current.forEach((v) => {
-        if (v !== video && !v.paused) {
-          v.pause();
-        }
-      });
+      // Set up timeupdate listener with captured segment/clip references
+      const clipId = activeClip.id;
+      const segmentId = segment.id;
+      const clipStart = activeClip.timelineStart;
+      const clipEnd = activeClip.timelineEnd;
+      const segmentStart = segment.sourceStart;
 
-      // Sync player time FROM video during playback
       const handleTimeUpdate = () => {
-        const currentClip = getActiveClip(currentTime);
-        if (currentClip?.id === activeClip.id) {
-          const videoTime = video.currentTime;
-          const timelineTime = activeClip.timelineStart + (videoTime - activeClip.sourceStart);
+        // Only process if this is still the active video
+        if (activeVideoRef.current !== video) {
+          console.log(`⚠️  timeupdate from inactive video (segment: ${segmentId})`);
+          return;
+        }
 
-          // Keep track of last sync to avoid circular updates
-          lastSyncTimeRef.current = timelineTime;
+        const videoTime = video.currentTime;
+        const timelineTime = clipStart + (videoTime - segmentStart);
+
+        // Debug logging (throttled)
+        if (Math.random() < 0.1) {
+          console.log(`⏱️  ${clipId} (segment: ${segmentId}): video=${videoTime.toFixed(2)}s → timeline=${timelineTime.toFixed(2)}s`);
+        }
+
+        // Verify we're still in the correct clip
+        if (timelineTime >= clipStart && timelineTime <= clipEnd) {
+          lastTimeRef.current = timelineTime;
           setCurrentTime(timelineTime);
+        } else {
+          // Clip boundary reached
+          console.log(`⏹️  Clip ${clipId} ended at timeline ${timelineTime.toFixed(2)}s`);
+          video.pause();
         }
       };
 
       video.addEventListener('timeupdate', handleTimeUpdate);
+
       return () => {
         video.removeEventListener('timeupdate', handleTimeUpdate);
       };
     } else {
-      // Pause video
-      if (!video.paused) {
-        video.pause();
-      }
+      // Paused - ensure all videos are stopped
+      videoPoolRef.current.forEach(v => {
+        if (!v.paused) v.pause();
+      });
     }
-  }, [isPlaying, currentTime, getActiveClip, getVideoForClip, setCurrentTime]);
+  }, [currentTime, isPlaying, getActiveClip, getSegment, setCurrentTime]);
 
-  // Continuous frame rendering loop
+  // Continuous rendering loop
   useEffect(() => {
+    let frameId: number;
+
     const animate = () => {
       renderFrame();
-      renderFrameAnimationRef.current = requestAnimationFrame(animate);
+      frameId = requestAnimationFrame(animate);
     };
 
-    renderFrameAnimationRef.current = requestAnimationFrame(animate);
+    frameId = requestAnimationFrame(animate);
 
     return () => {
-      if (renderFrameAnimationRef.current) {
-        cancelAnimationFrame(renderFrameAnimationRef.current);
-      }
+      cancelAnimationFrame(frameId);
     };
   }, [renderFrame]);
 

@@ -6,16 +6,28 @@ export interface Transform {
   rotation: number;
 }
 
-// Individual clip within a layer
-export interface Clip {
+// Segment: A reusable piece of source video
+export interface Segment {
   id: string;
   src: string;
   sourceStart: number;
   sourceEnd: number;
+  duration?: number; // Actual duration of the source video (for validation)
+}
+
+// Individual clip within a layer (references a segment)
+export interface Clip {
+  id: string;
+  segmentId: string;
   timelineStart: number;
   timelineEnd: number;
   transform: Transform;
   opacity?: number;
+
+  // Legacy support (will be migrated to segments)
+  src?: string;
+  sourceStart?: number;
+  sourceEnd?: number;
 }
 
 // Layer containing multiple clips
@@ -28,6 +40,7 @@ export interface Layer {
 // Complete edit data structure
 export interface EditData {
   duration: number;
+  segments: Segment[];
   layers: Layer[];
 }
 
