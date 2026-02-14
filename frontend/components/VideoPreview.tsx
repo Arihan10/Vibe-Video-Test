@@ -6,6 +6,7 @@ import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export-contract';
 import type { Clip } from '@/lib/types';
 import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
+import { registerRenderSurface } from '@/lib/player-api';
 
 const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -102,20 +103,24 @@ const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
 
   useImperativeHandle(ref, () => renderSurfaceImpl, [width, height, seek, renderFrame]);
 
-  // Register with PlayerContext
+  // Register with PlayerContext and global API
   useEffect(() => {
     if (canvasRef.current) {
-      renderSurface.current = {
+      const surface: RenderSurface = {
         canvas: canvasRef.current,
         width,
         height,
         seek,
         renderFrame,
       };
+
+      renderSurface.current = surface;
+      registerRenderSurface(surface);
     }
 
     return () => {
       renderSurface.current = null;
+      registerRenderSurface(null);
     };
   }, [renderSurface, width, height, seek, renderFrame]);
 
