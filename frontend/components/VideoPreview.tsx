@@ -464,6 +464,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
               key={effect.id}
               caption={effect.properties as CaptionProperties}
               progress={progress}
+              duration={duration}
             />
           );
         })}

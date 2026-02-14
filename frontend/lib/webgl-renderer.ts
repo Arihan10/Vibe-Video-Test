@@ -109,6 +109,8 @@ export interface Transform {
 
 export class WebGLVideoRenderer {
   private gl: WebGL2RenderingContext;
+  private canvas: HTMLCanvasElement;
+  private ctx2d: CanvasRenderingContext2D | null = null;
   private program: WebGLProgram;
   private texture: WebGLTexture;
   private vao: WebGLVertexArrayObject;
@@ -124,6 +126,7 @@ export class WebGLVideoRenderer {
   private u_blur: WebGLUniformLocation | null;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
+    this.canvas = canvas;
     this.width = width;
     this.height = height;
 
@@ -293,10 +296,148 @@ export class WebGLVideoRenderer {
     gl.bindVertexArray(null);
   }
 
+  // Render captions on top of the WebGL-rendered video
+  renderCaptions(captions: CaptionData[]): void {
+    if (captions.length === 0) return;
+
+    // Get 2D context for text rendering (preserves WebGL content)
+    if (!this.ctx2d) {
+      this.ctx2d = this.canvas.getContext('2d', {
+        willReadFrequently: false,
+        desynchronized: true
+      });
+    }
+
+    const ctx = this.ctx2d;
+    if (!ctx) return;
+
+    captions.forEach(caption => {
+      const {
+        text,
+        words,
+        currentWordIndex,
+        fontSize,
+        fontFamily,
+        fontWeight,
+        color,
+        highlightColor,
+        backgroundColor,
+        padding,
+        borderRadius,
+        position,
+        alignment,
+        shadow,
+      } = caption;
+
+      // Calculate font size relative to canvas height
+      const relativeFontSize = (fontSize / 960) * this.height;
+
+      // Set font
+      ctx.font = `${fontWeight} ${relativeFontSize}px ${fontFamily}`;
+      ctx.textAlign = alignment;
+      ctx.textBaseline = 'middle';
+
+      // Calculate position
+      const x = (position.x / 100) * this.width;
+      const y = (position.y / 100) * this.height;
+
+      // Measure text
+      let totalWidth = 0;
+      const wordWidths: number[] = [];
+      const wordTexts = words || [{ text, start: 0, end: 0 }];
+
+      wordTexts.forEach((word, i) => {
+        const wordText = word.text + (i < wordTexts.length - 1 ? ' ' : '');
+        const metrics = ctx.measureText(wordText);
+        wordWidths.push(metrics.width);
+        totalWidth += metrics.width;
+      });
+
+      const textHeight = relativeFontSize * 1.2;
+      const relativePadding = (padding / 960) * this.height;
+      const relativeRadius = (borderRadius / 960) * this.height;
+
+      // Calculate background box
+      let bgX = x;
+      if (alignment === 'center') bgX = x - totalWidth / 2;
+      else if (alignment === 'right') bgX = x - totalWidth;
+      const bgY = y - textHeight / 2;
+      const bgWidth = totalWidth + relativePadding * 2;
+      const bgHeight = textHeight + relativePadding * 2;
+
+      // Draw shadow
+      if (shadow?.enabled) {
+        const relativeBlur = (shadow.blur / 960) * this.height;
+        const relativeOffsetX = (shadow.offsetX / 960) * this.width;
+        const relativeOffsetY = (shadow.offsetY / 960) * this.height;
+        ctx.shadowColor = shadow.color;
+        ctx.shadowBlur = relativeBlur;
+        ctx.shadowOffsetX = relativeOffsetX;
+        ctx.shadowOffsetY = relativeOffsetY;
+      }
+
+      // Draw background
+      if (backgroundColor) {
+        ctx.fillStyle = backgroundColor;
+        ctx.beginPath();
+        ctx.roundRect(
+          bgX - relativePadding,
+          bgY - relativePadding,
+          bgWidth,
+          bgHeight,
+          relativeRadius
+        );
+        ctx.fill();
+      }
+
+      // Reset shadow for text
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Draw text with word highlighting
+      let currentX = bgX;
+      wordTexts.forEach((word, i) => {
+        const isHighlighted = i === currentWordIndex;
+        const wordColor = isHighlighted ? (highlightColor || '#FFD700') : color;
+        const wordText = word.text + (i < wordTexts.length - 1 ? ' ' : '');
+
+        ctx.fillStyle = wordColor;
+        ctx.fillText(wordText, currentX, y);
+        currentX += wordWidths[i];
+      });
+    });
+  }
+
   dispose(): void {
     const gl = this.gl;
     gl.deleteTexture(this.texture);
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
   }
+}
+
+// Caption data for rendering
+export interface CaptionData {
+  text: string;
+  words?: Array<{ text: string; start: number; end: number }>;
+  currentWordIndex: number;
+  fontSize: number;
+  fontFamily: string;
+  fontWeight: number;
+  color: string;
+  highlightColor?: string;
+  backgroundColor?: string;
+  padding: number;
+  borderRadius: number;
+  position: { x: number; y: number };
+  alignment: 'left' | 'center' | 'right';
+  shadow?: {
+    enabled: boolean;
+    blur: number;
+    offsetX: number;
+    offsetY: number;
+    color: string;
+  };
 }

@@ -103,13 +103,22 @@ export interface EffectProperties {
   [key: string]: unknown;
 }
 
+// Caption word with timing for highlighting
+export interface CaptionWord {
+  text: string;
+  start: number; // Relative to caption start time
+  end: number; // Relative to caption start time
+}
+
 // Caption effect properties
 export interface CaptionProperties extends EffectProperties {
   text: string;
+  words?: CaptionWord[]; // Optional word-level timestamps for highlighting
   fontSize: number;
   fontFamily: string;
   fontWeight: number;
   color: string;
+  highlightColor?: string; // Color for currently spoken word
   backgroundColor?: string;
   padding: number;
   borderRadius: number;

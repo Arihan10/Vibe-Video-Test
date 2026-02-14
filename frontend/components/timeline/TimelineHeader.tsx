@@ -20,10 +20,28 @@ interface TimelineHeaderProps {
 
 export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHeaderProps) {
   const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
-  const { addLayer } = useEditor();
+  const { addLayer, autoGenerateCaptions, editData } = useEditor();
 
   const handlePrevious = () => seek(Math.max(0, currentTime - 5));
   const handleNext = () => seek(Math.min(duration, currentTime + 5));
+
+  const handleAutoGenerateCaptions = () => {
+    // Find the first effects layer or create one
+    const effectsLayer = editData.layers.find(l => l.type === 'effects');
+    if (effectsLayer) {
+      autoGenerateCaptions(effectsLayer.id);
+    } else {
+      // Create a new effects layer first
+      addLayer('effects');
+      // Wait a tick for state to update, then add captions
+      setTimeout(() => {
+        const newEffectsLayer = editData.layers.find(l => l.type === 'effects');
+        if (newEffectsLayer) {
+          autoGenerateCaptions(newEffectsLayer.id);
+        }
+      }, 100);
+    }
+  };
 
   return (
     <div className="h-12 bg-[#1a1a1a] border-b border-gray-700 flex items-center px-4 gap-4">
@@ -82,6 +100,17 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHe
         </button>
 
         <EffectsDropdown />
+
+        <button
+          onClick={handleAutoGenerateCaptions}
+          className="px-3 py-1.5 text-xs rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-600/40 transition-colors flex items-center gap-1.5"
+          title="Auto-generate captions from transcript"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+          </svg>
+          <span>Auto Captions</span>
+        </button>
       </div>
 
       <div className="flex-1" />

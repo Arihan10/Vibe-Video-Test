@@ -67,13 +67,23 @@ export default function EffectPropertiesModal({ effect, onClose, onSave }: Effec
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-2">Text Color</label>
             <input
               type="color"
               value={props.color}
               onChange={(e) => setProperties({ ...props, color: e.target.value })}
+              className="w-full h-10 bg-[#0f0f0f] border border-gray-700 rounded cursor-pointer"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Highlight Color</label>
+            <input
+              type="color"
+              value={props.highlightColor || '#FFD700'}
+              onChange={(e) => setProperties({ ...props, highlightColor: e.target.value })}
               className="w-full h-10 bg-[#0f0f0f] border border-gray-700 rounded cursor-pointer"
             />
           </div>

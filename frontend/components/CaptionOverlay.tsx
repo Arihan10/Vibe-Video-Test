@@ -5,10 +5,11 @@ import type { CaptionProperties } from '@/lib/types';
 interface CaptionOverlayProps {
   caption: CaptionProperties;
   progress: number; // 0-1, how far through the effect duration
+  duration: number; // Total duration of the caption in seconds
 }
 
-export default function CaptionOverlay({ caption, progress }: CaptionOverlayProps) {
-  const { text, fontSize, fontFamily, fontWeight, color, backgroundColor, padding, borderRadius, position, alignment, animation, shadow } = caption;
+export default function CaptionOverlay({ caption, progress, duration }: CaptionOverlayProps) {
+  const { text, words, fontSize, fontFamily, fontWeight, color, highlightColor, backgroundColor, padding, borderRadius, position, alignment, animation, shadow } = caption;
 
   // Calculate animation states
   const isAnimatingIn = progress < (animation.inDuration || 0);
@@ -82,24 +83,65 @@ export default function CaptionOverlay({ caption, progress }: CaptionOverlayProp
     fontSize: `${fontSize}px`,
     fontFamily,
     fontWeight,
-    color,
     backgroundColor,
     padding: `${padding}px`,
     borderRadius: `${borderRadius}px`,
     textAlign: alignment,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
-    maxWidth: '90vw',
+    maxWidth: '90%',
+    lineHeight: 1.2,
   };
 
   if (shadow?.enabled) {
     textStyle.textShadow = `${shadow.offsetX}px ${shadow.offsetY}px ${shadow.blur}px ${shadow.color}`;
   }
 
+  // Calculate time relative to caption start (0-1 progress to seconds)
+  const relativeTime = progress * duration;
+
+  // Render with word highlighting if words array is provided
+  const renderText = () => {
+    if (!words || words.length === 0) {
+      return <span style={{ color }}>{text}</span>;
+    }
+
+    // Find current word index based on relative time
+    let currentWordIndex = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (relativeTime >= words[i].start && relativeTime < words[i].end) {
+        currentWordIndex = i;
+        break;
+      }
+    }
+
+    // Render each word with appropriate color
+    return (
+      <>
+        {words.map((word, index) => {
+          const isActive = index === currentWordIndex;
+          const wordColor = isActive ? (highlightColor || '#FFD700') : color;
+
+          return (
+            <span
+              key={index}
+              style={{
+                color: wordColor,
+                transition: 'color 0.1s ease',
+              }}
+            >
+              {word.text}{index < words.length - 1 ? ' ' : ''}
+            </span>
+          );
+        })}
+      </>
+    );
+  };
+
   return (
     <div style={containerStyle}>
       <div style={textStyle}>
-        {text}
+        {renderText()}
       </div>
     </div>
   );

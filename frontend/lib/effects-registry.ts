@@ -12,6 +12,7 @@ export const EFFECTS_REGISTRY: Record<string, EffectDefinition> = {
       fontFamily: 'Inter, sans-serif',
       fontWeight: 700,
       color: '#FFFFFF',
+      highlightColor: '#FFD700',
       backgroundColor: '#000000',
       padding: 12,
       borderRadius: 8,

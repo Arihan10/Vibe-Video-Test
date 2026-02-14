@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo } from
 import type { EditData, Clip, Transcript, Segment, Layer, Effect } from '@/lib/types';
 import sampleEditData from '@/lib/sampleEdit.json';
 import sampleTranscript from '@/lib/sampleTranscript.json';
+import { generateCaptionsFromTranscript, type CaptionGeneratorOptions } from '@/lib/caption-generator';
 
 interface EditorState {
   editData: EditData;
@@ -27,6 +28,7 @@ interface EditorState {
   moveEffect: (fromLayerId: string, toLayerId: string, effectId: string) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
+  autoGenerateCaptions: (layerId: string, options?: CaptionGeneratorOptions) => void;
 }
 
 const EditorContext = createContext<EditorState | undefined>(undefined);
@@ -317,6 +319,25 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setEditData(migrateLegacyData(data));
   }, []);
 
+  const autoGenerateCaptions = useCallback((layerId: string, options?: CaptionGeneratorOptions) => {
+    // Generate caption effects from transcript
+    const captionEffects = generateCaptionsFromTranscript(transcript, layerId, options);
+
+    // Add all caption effects to the specified layer
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId || layer.type !== 'effects') return layer;
+        return {
+          ...layer,
+          effects: [...(layer.effects || []), ...captionEffects],
+        };
+      }),
+    }));
+
+    console.log(`✅ Generated ${captionEffects.length} auto-captions on layer ${layerId}`);
+  }, [transcript]);
+
   const value: EditorState = {
     editData,
     selectedClipId,
@@ -339,6 +360,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     moveEffect,
     setEditData: wrappedSetEditData,
     setTranscript,
+    autoGenerateCaptions,
   };
 
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
