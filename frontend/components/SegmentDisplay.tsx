@@ -81,11 +81,6 @@ export default function SegmentDisplay() {
     setActiveSegmentId(segmentId);
   };
 
-  const handleSegmentClick = (segmentId: number) => {
-    setSelectedWord(null);
-    setActiveSegmentId(segmentId);
-  };
-
   const handleWordDragStart = (_e: React.DragEvent, segmentId: number, wordIndex: number) => {
     setDraggedWord({ segmentId, wordIndex });
   };
@@ -407,15 +402,45 @@ export default function SegmentDisplay() {
               </div>
 
               {/* Text Content */}
-              <div
-                onClick={() => handleSegmentClick(segment.id)}
-                className="flex-1 cursor-pointer"
-              >
+              <div className="flex-1 cursor-pointer">
                 <p className={`
                   text-xl font-semibold leading-tight transition-colors duration-200
                   ${isActiveSegment ? 'text-white' : 'text-gray-600 hover:text-white'}
                 `}>
-                  {segment.text || "[silence]"}
+                  {segment.type === "silence" ? (
+                    <span className="text-xs italic">[silence]</span>
+                  ) : (
+                    segment.words.map((word, wordIndex) => {
+                      const isSelected = selectedWord?.segmentId === segment.id && selectedWord?.wordIndex === wordIndex;
+                      const isHoveredWord = hoveredWord?.segmentId === segment.id && hoveredWord?.wordIndex === wordIndex;
+
+                      return (
+                        <span key={`${segment.id}-${wordIndex}`}>
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleWordClick(e, segment.id, wordIndex);
+                            }}
+                            onMouseEnter={() => {
+                              setHoveredSegmentId(segment.id);
+                              setHoveredWord({ segmentId: segment.id, wordIndex });
+                            }}
+                            onMouseLeave={() => {
+                              setHoveredSegmentId(null);
+                              setHoveredWord(null);
+                            }}
+                            className={`
+                              transition-all duration-150 cursor-pointer
+                              ${isSelected || isHoveredWord ? 'underline decoration-2 underline-offset-4' : ''}
+                            `}
+                          >
+                            {word.text}
+                          </span>
+                          {" "}
+                        </span>
+                      );
+                    })
+                  )}
                 </p>
               </div>
             </div>
