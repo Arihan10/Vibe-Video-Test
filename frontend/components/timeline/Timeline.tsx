@@ -7,6 +7,8 @@ import TimelineHeader from './TimelineHeader';
 import TimeRuler from './TimeRuler';
 import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
+import EffectPropertiesModal from './EffectPropertiesModal';
+import type { Effect } from '@/lib/types';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
@@ -28,6 +30,7 @@ export default function Timeline() {
   const [isResizing, setIsResizing] = useState(false);
   const [zoom, setZoom] = useState(5.0); // Default zoom level (5.0 = 100% normalized)
   const [isDraggingDuration, setIsDraggingDuration] = useState(false);
+  const [editingEffect, setEditingEffect] = useState<{ layerId: string; effect: Effect } | null>(null);
 
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
   const maxClipEnd = Math.max(
@@ -103,6 +106,20 @@ export default function Timeline() {
       timelineStart: newStart,
       timelineEnd: newEnd,
     });
+  };
+
+  const handleEffectDoubleClick = (layerId: string, effectId: string) => {
+    const layer = editData.layers.find(l => l.id === layerId);
+    const effect = layer?.effects?.find(e => e.id === effectId);
+    if (effect) {
+      setEditingEffect({ layerId, effect });
+    }
+  };
+
+  const handleEffectPropertiesSave = (properties: Effect['properties']) => {
+    if (!editingEffect) return;
+    updateEffect(editingEffect.layerId, editingEffect.effect.id, { properties });
+    setEditingEffect(null);
   };
 
   const handleResizeStart = (e: React.MouseEvent) => {
@@ -202,6 +219,7 @@ export default function Timeline() {
                     handleClipResize(layer.id, clipId, newStart, newEnd, newTrimStart, newTrimEnd)
                   }
                   onEffectClick={(effectId) => handleEffectClick(layer.id, effectId)}
+                  onEffectDoubleClick={(effectId) => handleEffectDoubleClick(layer.id, effectId)}
                   onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
                   onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
                 />
@@ -236,6 +254,15 @@ export default function Timeline() {
           </div>
         </div>
       </div>
+
+      {/* Effect Properties Modal */}
+      {editingEffect && (
+        <EffectPropertiesModal
+          effect={editingEffect.effect}
+          onClose={() => setEditingEffect(null)}
+          onSave={handleEffectPropertiesSave}
+        />
+      )}
     </div>
   );
 }

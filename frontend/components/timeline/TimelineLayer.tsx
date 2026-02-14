@@ -15,6 +15,7 @@ interface TimelineLayerProps {
   onClipRename: (oldId: string, newId: string) => void;
   onClipResize: (clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => void;
   onEffectClick: (effectId: string) => void;
+  onEffectDoubleClick: (effectId: string) => void;
   onEffectDrag: (effectId: string, newStart: number, newEnd: number) => void;
   onEffectResize: (effectId: string, newStart: number, newEnd: number) => void;
 }
@@ -29,6 +30,7 @@ export default function TimelineLayer({
   onClipRename,
   onClipResize,
   onEffectClick,
+  onEffectDoubleClick,
   onEffectDrag,
   onEffectResize,
 }: TimelineLayerProps) {
@@ -99,6 +101,7 @@ export default function TimelineLayer({
             duration={duration}
             isActive={selectedEffectId === effect.id}
             onClick={() => onEffectClick(effect.id)}
+            onDoubleClick={() => onEffectDoubleClick(effect.id)}
             onDrag={(newStart, newEnd) => onEffectDrag(effect.id, newStart, newEnd)}
             onResize={(newStart, newEnd) => onEffectResize(effect.id, newStart, newEnd)}
             otherEffects={layer.effects || []}

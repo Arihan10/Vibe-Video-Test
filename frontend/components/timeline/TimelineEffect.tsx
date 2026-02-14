@@ -9,6 +9,7 @@ interface TimelineEffectProps {
   duration: number;
   isActive: boolean;
   onClick: () => void;
+  onDoubleClick: () => void;
   onDrag: (newStart: number, newEnd: number) => void;
   onResize: (newStart: number, newEnd: number) => void;
   otherEffects: Effect[];
@@ -19,6 +20,7 @@ export default function TimelineEffect({
   duration,
   isActive,
   onClick,
+  onDoubleClick,
   onDrag,
   onResize,
   otherEffects,
@@ -191,6 +193,10 @@ export default function TimelineEffect({
   return (
     <div
       onMouseDown={handleMouseDown}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onDoubleClick();
+      }}
       className={`absolute h-full rounded overflow-hidden ${isResizing ? 'cursor-ew-resize' : 'cursor-move'} select-none border-2 ${getColorClass()}`}
       style={{
         left: `${left}%`,

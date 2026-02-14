@@ -23,6 +23,7 @@ interface EditorState {
   addEffect: (layerId: string, effect: Effect) => void;
   updateEffect: (layerId: string, effectId: string, props: Partial<Effect>) => void;
   deleteEffect: (layerId: string, effectId: string) => void;
+  moveEffect: (fromLayerId: string, toLayerId: string, effectId: string) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
 }
@@ -217,6 +218,47 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const moveEffect = useCallback((fromLayerId: string, toLayerId: string, effectId: string) => {
+    setEditData((prevData) => {
+      let effectToMove: Effect | undefined;
+
+      // Find and remove the effect from the source layer
+      const layersAfterRemove = prevData.layers.map((layer) => {
+        if (layer.id === fromLayerId && layer.type === 'effects') {
+          effectToMove = layer.effects?.find(e => e.id === effectId);
+          return {
+            ...layer,
+            effects: layer.effects?.filter((effect) => effect.id !== effectId),
+          };
+        }
+        return layer;
+      });
+
+      if (!effectToMove) return prevData;
+
+      // Add the effect to the destination layer
+      const layersAfterAdd = layersAfterRemove.map((layer) => {
+        if (layer.id === toLayerId && layer.type === 'effects') {
+          return {
+            ...layer,
+            effects: [...(layer.effects || []), effectToMove!],
+          };
+        }
+        return layer;
+      });
+
+      return {
+        ...prevData,
+        layers: layersAfterAdd,
+      };
+    });
+
+    // Update selection
+    if (selectedEffectId === effectId && selectedLayerId === fromLayerId) {
+      setSelectedLayerId(toLayerId);
+    }
+  }, [selectedEffectId, selectedLayerId]);
+
   const getSegment = useCallback((segmentId: string): Segment | undefined => {
     return editData.segments?.find(seg => seg.id === segmentId);
   }, [editData.segments]);
@@ -276,6 +318,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     addEffect,
     updateEffect,
     deleteEffect,
+    moveEffect,
     setEditData: wrappedSetEditData,
     setTranscript,
   };
