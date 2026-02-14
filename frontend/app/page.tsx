@@ -5,12 +5,14 @@ import SegmentDisplay from "@/components/SegmentDisplay";
 // import ExampleStudio from './pages/example-studio';
 // import { ExampleVideoRenderer } from './pages/example-renderer';
 import Studio from '../components/Studio';
+import VideoPlayer from '../components/VideoPlayer';
 
 export default function Home() {
   return (
     <div className="flex min-h-screen bg-white">
       <SegmentDisplay />
-      <Studio/>
+      {/* <Studio/> */}
+      {/* <VideoPlayer /> */}
     </div>
   );
 }
