@@ -143,6 +143,30 @@ export default function SegmentDisplay() {
     // Get the word being moved
     const wordToMove = sourceSegment.words[draggedWord.wordIndex];
 
+    // Special case: moving within the same segment
+    if (draggedWord.segmentId === targetSegmentId) {
+      const words = [...sourceSegment.words];
+      // Remove the word from its original position
+      words.splice(draggedWord.wordIndex, 1);
+      // Adjust target index if necessary
+      const adjustedTargetIndex = draggedWord.wordIndex < targetWordIndex ? targetWordIndex - 1 : targetWordIndex;
+      // Insert at new position
+      words.splice(adjustedTargetIndex, 0, wordToMove);
+
+      newSegments[sourceSegIndex] = {
+        ...sourceSegment,
+        words,
+        text: words.map(w => w.text).join(" ")
+      };
+
+      setSegments(newSegments);
+      setSelectedWord({ segmentId: targetSegmentId, wordIndex: adjustedTargetIndex });
+      setActiveSegmentId(targetSegmentId);
+      setDraggedWord(null);
+      setDragOverWord(null);
+      return;
+    }
+
     // Split source segment into segments (before moved word, after moved word)
     const sourceBeforeWords = sourceSegment.words.slice(0, draggedWord.wordIndex);
     const sourceAfterWords = sourceSegment.words.slice(draggedWord.wordIndex + 1);
