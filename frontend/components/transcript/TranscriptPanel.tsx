@@ -6,7 +6,7 @@ import { useEditor } from '@/contexts/EditorContext';
 import TranscriptWord from './TranscriptWord';
 
 export default function TranscriptPanel() {
-  const { currentTime, seek } = usePlayer();
+  const { currentTime, seek, renderSurface } = usePlayer();
   const { transcript } = useEditor();
   const containerRef = useRef<HTMLDivElement>(null);
   const activeWordRef = useRef<HTMLSpanElement>(null);
@@ -28,7 +28,15 @@ export default function TranscriptPanel() {
     }
   }, [activeWordIndex]);
 
-  const handleWordClick = (start: number) => seek(start);
+  const handleWordClick = async (start: number) => {
+    // Update player time
+    seek(start);
+
+    // Also seek the render surface if available
+    if (renderSurface.current) {
+      await renderSurface.current.seek(start);
+    }
+  };
 
   return (
     <div className="w-80 bg-[#1a1a1a] border-r border-gray-800 flex flex-col h-full">

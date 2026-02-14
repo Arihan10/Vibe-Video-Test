@@ -5,60 +5,58 @@ import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export-contract';
 import type { Clip } from '@/lib/types';
+import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
 
 const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const renderFrameAnimationRef = useRef<number | null>(null);
 
-  const { currentTime, isPlaying, play, pause } = usePlayer();
+  const { currentTime, isPlaying, play, pause, renderSurface } = usePlayer();
   const { getActiveClip } = useEditor();
 
   const width = 540;
   const height = 960;
 
+  // Initialize WebGL renderer
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    try {
+      rendererRef.current = new WebGLVideoRenderer(canvas, width, height);
+    } catch (error) {
+      console.error('Failed to initialize WebGL renderer:', error);
+    }
+
+    return () => {
+      if (rendererRef.current) {
+        rendererRef.current.dispose();
+        rendererRef.current = null;
+      }
+    };
+  }, [width, height]);
+
   // Render a single frame
   const renderFrame = useCallback(async (): Promise<void> => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
-    if (!canvas || !video) return;
+    const renderer = rendererRef.current;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Clear canvas
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(0, 0, width, height);
+    if (!canvas || !video || !renderer) return;
 
     // Get active clip at current time
     const activeClip = getActiveClip(currentTime);
 
     if (activeClip && video.readyState >= video.HAVE_CURRENT_DATA) {
-      // Apply transformations
-      ctx.save();
-      ctx.globalAlpha = activeClip.opacity ?? 1.0;
-
-      // Transform from center
-      ctx.translate(width / 2, height / 2);
-      ctx.scale(activeClip.transform.scale, activeClip.transform.scale);
-      ctx.rotate((activeClip.transform.rotation * Math.PI) / 180);
-      ctx.translate(-width / 2, -height / 2);
-      ctx.translate(activeClip.transform.x, activeClip.transform.y);
-
-      // Draw video frame
-      ctx.drawImage(video, 0, 0, width, height);
-      ctx.restore();
+      // Render video with transforms
+      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0);
     } else {
-      // No active clip - show placeholder
-      ctx.fillStyle = '#2a2a2a';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#666';
-      ctx.font = '16px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('Drop a video or import to get started', width / 2, height / 2);
+      // No active clip - clear canvas
+      renderer.clear();
     }
-  }, [currentTime, getActiveClip, width, height]);
+  }, [currentTime, getActiveClip]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
@@ -94,13 +92,32 @@ const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
   }, [getActiveClip, renderFrame]);
 
   // Expose RenderSurface interface
-  useImperativeHandle(ref, () => ({
+  const renderSurfaceImpl: RenderSurface = {
     canvas: canvasRef.current!,
     width,
     height,
     seek,
     renderFrame,
-  }), [width, height, seek, renderFrame]);
+  };
+
+  useImperativeHandle(ref, () => renderSurfaceImpl, [width, height, seek, renderFrame]);
+
+  // Register with PlayerContext
+  useEffect(() => {
+    if (canvasRef.current) {
+      renderSurface.current = {
+        canvas: canvasRef.current,
+        width,
+        height,
+        seek,
+        renderFrame,
+      };
+    }
+
+    return () => {
+      renderSurface.current = null;
+    };
+  }, [renderSurface, width, height, seek, renderFrame]);
 
   // Update video source when active clip changes
   useEffect(() => {
