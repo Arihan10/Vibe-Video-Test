@@ -15,7 +15,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
 
-  const { currentTime, isPlaying, play, pause, renderSurface, setCurrentTime } = usePlayer();
+  const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
   const { getActiveClip, getSegment, editData } = useEditor();
 
   const width = 540;
@@ -344,14 +344,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       cancelAnimationFrame(frameId);
     };
   }, [renderFrame]);
-
-  const handlePlayToggle = () => {
-    if (isPlaying) {
-      pause();
-    } else {
-      play();
-    }
-  };
 
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-[#0a0a0a] rounded-lg overflow-hidden">
