@@ -1,8 +1,12 @@
 "use client";
 
 import { useBrowserRenderer, type BrowserRenderConfig } from "@twick/browser-render";
-import { TwickStudio, LivePlayerProvider, TimelineProvider, INITIAL_TIMELINE_DATA, type VideoSettings, type ProjectJSON } from "@twick/studio";
+import { INITIAL_TIMELINE_DATA, type VideoSettings, type ProjectJSON } from "@twick/studio";
 import { useEffect, useState } from "react";
+import VideoEditor from "@twick/video-editor";
+import { LivePlayerProvider } from "@twick/live-player";
+import { TimelineProvider } from "@twick/timeline";
+import "@twick/video-editor/dist/video-editor.css";
 
 const VIDEO_SIZE = {
   width: 720,
@@ -65,15 +69,15 @@ export default function ExampleStudio() {
       <LivePlayerProvider>
         <TimelineProvider
           initialData={INITIAL_TIMELINE_DATA}
-          contextId={"studio-demo"}
+          contextId={"studio"}
         >
-          <TwickStudio studioConfig={{
-            exportVideo: onExportVideo,
-            videoProps: {
-              width: 720,
-              height: 1280,
-            },
-          }} />
+
+          <VideoEditor
+          editorConfig={{
+            canvasMode: true,
+            videoProps: { width: 720, height: 1280 }
+          }}
+        />
         </TimelineProvider>
       </LivePlayerProvider>
 
