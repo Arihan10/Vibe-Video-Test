@@ -1,0 +1,422 @@
+"use client";
+
+import { useState, useRef, useCallback } from "react";
+
+interface UploadedFile {
+  id: string;
+  file: File;
+  preview: string;
+  status: "pending" | "uploading" | "success" | "error";
+  url?: string;
+  duration?: number;
+}
+
+interface VideoUploadProps {
+  endpoint?: string;
+  maxFiles?: number;
+  maxSizeMB?: number;
+  isOpen?: boolean;
+  onClose?: () => void;
+}
+
+export default function VideoUpload({
+  endpoint = "/api/v1/videos",
+  maxFiles = 10,
+  maxSizeMB = 500,
+  isOpen = true,
+  onClose,
+}: VideoUploadProps) {
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const validateFile = (file: File): string | null => {
+    // Check if file is a video
+    if (!file.type.startsWith("video/")) {
+      return `${file.name} is not a video file`;
+    }
+
+    // Check file size
+    const maxSizeBytes = maxSizeMB * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      return `${file.name} exceeds ${maxSizeMB}MB limit`;
+    }
+
+    return null;
+  };
+
+  const createPreview = (file: File): Promise<{ preview: string; duration?: number }> => {
+    return new Promise((resolve, reject) => {
+      const video = document.createElement("video");
+      const url = URL.createObjectURL(file);
+      
+      video.preload = "metadata";
+      video.src = url;
+      
+      video.onloadedmetadata = () => {
+        // Create a canvas to capture a frame
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d");
+        
+        // Seek to 1 second or middle of video for thumbnail
+        video.currentTime = Math.min(1, video.duration / 2);
+        
+        video.onseeked = () => {
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const thumbnail = canvas.toDataURL("image/jpeg");
+            URL.revokeObjectURL(url);
+            resolve({ 
+              preview: thumbnail,
+              duration: video.duration 
+            });
+          } else {
+            URL.revokeObjectURL(url);
+            reject(new Error("Failed to create canvas context"));
+          }
+        };
+      };
+      
+      video.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Failed to load video"));
+      };
+    });
+  };
+
+  const processFiles = useCallback(
+    async (fileList: FileList) => {
+      const fileArray = Array.from(fileList);
+      
+      // Check max files limit
+      if (files.length + fileArray.length > maxFiles) {
+        setError(`Maximum ${maxFiles} files allowed`);
+        return;
+      }
+
+      setError(null);
+
+      const newFiles: UploadedFile[] = [];
+
+      for (const file of fileArray) {
+        const validationError = validateFile(file);
+        if (validationError) {
+          setError(validationError);
+          continue;
+        }
+
+        try {
+          const { preview, duration } = await createPreview(file);
+          const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          
+          newFiles.push({
+            id,
+            file,
+            preview,
+            status: "pending",
+            duration,
+          });
+        } catch (err) {
+          setError(`Failed to process ${file.name}`);
+        }
+      }
+
+      if (newFiles.length > 0) {
+        setFiles((prev) => [...prev, ...newFiles]);
+        // Auto-upload new files
+        newFiles.forEach((uploadFile) => uploadFileToEndpoint(uploadFile));
+      }
+    },
+    [files.length, maxFiles, maxSizeMB]
+  );
+
+  const uploadFileToEndpoint = async (uploadFile: UploadedFile) => {
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === uploadFile.id ? { ...f, status: "uploading" } : f
+      )
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile.file);
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? { ...f, status: "success", url: data.url || data.file_url || uploadFile.preview }
+            : f
+        )
+      );
+    } catch (error) {
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id ? { ...f, status: "error" } : f
+        )
+      );
+      setError(`Failed to upload ${uploadFile.file.name}`);
+    }
+  };
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const droppedFiles = e.dataTransfer.files;
+    if (droppedFiles.length > 0) {
+      processFiles(droppedFiles);
+    }
+  };
+
+  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files;
+    if (selectedFiles && selectedFiles.length > 0) {
+      processFiles(selectedFiles);
+    }
+    // Reset input to allow selecting the same file again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveFile = (id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+  };
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const formatDuration = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={onClose}
+      />
+      
+      {/* Modal Content */}
+      <div className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#2a2a2a]">
+          <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
+              aria-label="Close"
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          {/* Upload Area */}
+          <div
+            className={`
+              relative border-2 border-dashed rounded-lg p-12 transition-all
+              ${isDragging ? "border-blue-500 bg-blue-500/10" : "border-[#3a3a3a] bg-[#1f1f1f] hover:border-[#4a4a4a]"}
+            `}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {error && (
+          <div className="absolute top-4 left-4 bg-red-500/90 text-white px-4 py-2 rounded-lg text-sm z-10 backdrop-blur-sm">
+            {error}
+          </div>
+        )}
+
+        <div className="text-center mb-8">
+          <p className="text-gray-300 text-lg font-medium">or drop your files</p>
+        </div>
+
+        <div className="flex justify-center gap-4 flex-wrap">
+          <button
+            onClick={handleUploadClick}
+            className="flex items-center gap-2 px-6 py-3 bg-[#2a2a2a] border border-[#3a3a3a] rounded-lg hover:bg-[#333] hover:border-[#4a4a4a] transition-all text-white font-medium"
+          >
+            <svg
+              className="w-5 h-5 text-white"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              />
+            </svg>
+            <span className="text-white">Upload files</span>
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="video/*"
+            multiple
+            onChange={handleFileInput}
+            className="hidden"
+          />
+        </div>
+      </div>
+
+      {/* File Gallery */}
+      {files.length > 0 && (
+        <div className="mt-8">
+          <h3 className="text-lg font-semibold text-white mb-4">
+            Uploaded Videos ({files.length}/{maxFiles})
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {files.map((uploadFile) => (
+              <div
+                key={uploadFile.id}
+                className="relative group aspect-video rounded-lg overflow-hidden border border-[#3a3a3a] bg-[#1f1f1f] hover:border-[#4a4a4a] transition-colors"
+              >
+                <img
+                  src={uploadFile.preview}
+                  alt={uploadFile.file.name}
+                  className="w-full h-full object-cover"
+                />
+                
+                {/* Play Icon Overlay */}
+                <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all">
+                  <svg
+                    className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </div>
+                
+                {/* Duration Badge */}
+                {uploadFile.duration && (
+                  <div className="absolute bottom-12 right-2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded">
+                    {formatDuration(uploadFile.duration)}
+                  </div>
+                )}
+                
+                {/* Status Overlay */}
+                {uploadFile.status === "uploading" && (
+                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+                    <div className="text-white text-sm">Uploading...</div>
+                  </div>
+                )}
+                
+                {uploadFile.status === "error" && (
+                  <div className="absolute inset-0 bg-red-500 bg-opacity-75 flex items-center justify-center">
+                    <div className="text-white text-sm text-center px-2">Error</div>
+                  </div>
+                )}
+
+                {uploadFile.status === "success" && (
+                  <div className="absolute top-2 left-2 bg-green-500 rounded-full p-1">
+                    <svg
+                      className="w-4 h-4 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
+                    </svg>
+                  </div>
+                )}
+
+                {/* Remove Button (X) */}
+                <button
+                  onClick={() => handleRemoveFile(uploadFile.id)}
+                  className="absolute top-2 right-2 bg-red-500/90 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-red-600 transition-colors shadow-lg z-10"
+                  title="Remove file"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2.5}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+
+                {/* File Name */}
+                <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm text-white text-xs p-2 truncate">
+                  {uploadFile.file.name}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
