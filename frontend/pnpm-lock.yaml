@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@ffmpeg/ffmpeg':
+        specifier: ^0.12.15
+        version: 0.12.15
+      '@ffmpeg/util':
+        specifier: ^0.12.2
+        version: 0.12.2
       '@twick/browser-render':
         specifier: ^0.15.7
         version: 0.15.7(@types/node@20.19.30)(lightningcss@1.30.2)(react@19.2.3)(typescript@5.9.3)
