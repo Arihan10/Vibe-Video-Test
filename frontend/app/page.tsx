@@ -1,3 +1,5 @@
+import SegmentDisplay from "@/components/SegmentDisplay";
+
 // import ExampleVideo from './[ozpages/example-video';
 // import ExampleDemo from './pages/example-demo';
 // import ExampleStudio from './pages/example-studio';
@@ -7,7 +9,7 @@ import Studio from '../components/Studio';
 export default function Home() {
   return (
     <div className="min-h-screen bg-white">
-      <Studio/>
+      <SegmentDisplay />      <Studio/>
     </div>
   );
 }
