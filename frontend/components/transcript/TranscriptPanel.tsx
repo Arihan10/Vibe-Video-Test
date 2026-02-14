@@ -2,13 +2,12 @@
 
 import React, { useEffect, useRef } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { useEditor } from '@/contexts/EditorContext';
 import TranscriptWord from './TranscriptWord';
-import transcriptData from '@/lib/sampleTranscript.json';
-import type { Transcript } from '@/lib/types';
 
 export default function TranscriptPanel() {
   const { currentTime, seek } = usePlayer();
-  const transcript = transcriptData as Transcript;
+  const { transcript } = useEditor();
   const containerRef = useRef<HTMLDivElement>(null);
   const activeWordRef = useRef<HTMLSpanElement>(null);
 

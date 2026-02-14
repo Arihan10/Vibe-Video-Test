@@ -2,12 +2,14 @@
 
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import type { Clip } from '@/lib/types';
+import type { RenderSurface } from '@/lib/export-contract';
 
 interface PlayerState {
   isPlaying: boolean;
   currentTime: number;
   duration: number;
   currentClip: Clip | null;
+  renderSurface: React.MutableRefObject<RenderSurface | null>;
   play: () => void;
   pause: () => void;
   seek: (time: number) => void;
@@ -26,6 +28,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const animationFrameRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number>(Date.now());
+  const renderSurface = useRef<RenderSurface | null>(null);
 
   const playbackLoop = useCallback(() => {
     const now = Date.now();
@@ -78,6 +81,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     currentTime,
     duration,
     currentClip,
+    renderSurface,
     play,
     pause,
     seek,

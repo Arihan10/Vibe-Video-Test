@@ -17,6 +17,7 @@ interface VideoUploadProps {
   maxSizeMB?: number;
   isOpen?: boolean;
   onClose?: () => void;
+  onVideoUploaded?: (file: File, duration: number, videoUrl: string) => void;
 }
 
 export default function VideoUpload({
@@ -25,6 +26,7 @@ export default function VideoUpload({
   maxSizeMB = 500,
   isOpen = true,
   onClose,
+  onVideoUploaded,
 }: VideoUploadProps) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -111,14 +113,23 @@ export default function VideoUpload({
         try {
           const { preview, duration } = await createPreview(file);
           const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-          
+
+          // Create a blob URL for the video
+          const videoUrl = URL.createObjectURL(file);
+
           newFiles.push({
             id,
             file,
             preview,
             status: "pending",
             duration,
+            url: videoUrl,
           });
+
+          // Call the callback with the video information
+          if (onVideoUploaded && duration) {
+            onVideoUploaded(file, duration, videoUrl);
+          }
         } catch (err) {
           setError(`Failed to process ${file.name}`);
         }
