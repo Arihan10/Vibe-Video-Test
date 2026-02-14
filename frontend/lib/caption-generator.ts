@@ -17,7 +17,7 @@ const DEFAULT_OPTIONS: Required<CaptionGeneratorOptions> = {
   maxWordsPerCaption: 4,
   minDuration: 0.5,
   maxDuration: 3.0,
-  fontSize: 48,
+  fontSize: 24,
   fontFamily: 'Inter, sans-serif',
   fontWeight: 700,
   color: '#FFFFFF',

@@ -8,7 +8,7 @@ export const EFFECTS_REGISTRY: Record<string, EffectDefinition> = {
     icon: '💬',
     defaultProperties: {
       text: 'Enter text here',
-      fontSize: 32,
+      fontSize: 24,
       fontFamily: 'Inter, sans-serif',
       fontWeight: 700,
       color: '#FFFFFF',

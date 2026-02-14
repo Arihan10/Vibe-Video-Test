@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import type { EditData, Clip, Transcript, Segment, Layer, Effect } from '@/lib/types';
 import sampleEditData from '@/lib/sampleEdit.json';
-import sampleTranscript from '@/lib/sampleTranscript.json';
+import mockTranscript2 from '@/lib/mockTranscript2.json';
 import { generateCaptionsFromTranscript, type CaptionGeneratorOptions } from '@/lib/caption-generator';
 
 interface EditorState {
@@ -86,6 +86,19 @@ function migrateLegacyData(data: EditData): EditData {
   };
 }
 
+// Convert mockTranscript2 format (milliseconds) to Transcript format (seconds)
+function convertMockTranscript2ToTranscript(mockData: any): Transcript {
+  return {
+    words: mockData.words.map((word: any) => ({
+      id: `word_${word.start}`,
+      text: word.text,
+      start: word.start / 1000, // Convert ms to seconds
+      end: word.end / 1000,
+      isSilence: false,
+    })),
+  };
+}
+
 export function EditorProvider({ children }: { children: React.ReactNode }) {
   const [editData, setEditData] = useState<EditData>(() =>
     migrateLegacyData(sampleEditData as unknown as EditData)
@@ -93,7 +106,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [selectedEffectId, setSelectedEffectId] = useState<string | null>(null);
-  const [transcript, setTranscript] = useState<Transcript>(sampleTranscript as Transcript);
+  const [transcript, setTranscript] = useState<Transcript>(() =>
+    convertMockTranscript2ToTranscript(mockTranscript2)
+  );
 
   const updateClip = useCallback((layerId: string, clipId: string, props: Partial<Clip>) => {
     setEditData((prevData) => ({

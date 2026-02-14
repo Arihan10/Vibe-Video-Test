@@ -5,9 +5,8 @@ import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export';
 import type { Segment, Effect, ColorGradeProperties, BlurProperties, CaptionProperties } from '@/lib/types';
-import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
+import { WebGLVideoRenderer, type CaptionData } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
-import CaptionOverlay from './CaptionOverlay';
 
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -210,6 +209,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         blur: 0,
       };
 
+      const captionData: CaptionData[] = [];
+
       // Combine effects (additive for color grading)
       activeEffects.forEach((effect: Effect) => {
         if (effect.type === 'colorGrade') {
@@ -220,11 +221,46 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         } else if (effect.type === 'blur') {
           const props = effect.properties as BlurProperties;
           effectParams.blur = Math.max(effectParams.blur, props.strength ?? 0);
+        } else if (effect.type === 'caption') {
+          const props = effect.properties as CaptionProperties;
+          const duration = effect.timelineEnd - effect.timelineStart;
+          const relativeTime = currentTime - effect.timelineStart;
+
+          // Find current word index
+          let currentWordIndex = -1;
+          if (props.words) {
+            for (let i = 0; i < props.words.length; i++) {
+              if (relativeTime >= props.words[i].start && relativeTime < props.words[i].end) {
+                currentWordIndex = i;
+                break;
+              }
+            }
+          }
+
+          captionData.push({
+            text: props.text,
+            words: props.words,
+            currentWordIndex,
+            fontSize: props.fontSize,
+            fontFamily: props.fontFamily,
+            fontWeight: props.fontWeight,
+            color: props.color,
+            highlightColor: props.highlightColor,
+            backgroundColor: props.backgroundColor,
+            padding: props.padding,
+            borderRadius: props.borderRadius,
+            position: props.position,
+            alignment: props.alignment,
+            shadow: props.shadow,
+          });
         }
       });
 
       // Render the current frame with effects
       renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0, effectParams);
+
+      // Render captions on top
+      renderer.renderCaptions(captionData);
     } else {
       renderer.clear();
     }
@@ -442,33 +478,15 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [renderFrame]);
 
-  // Get active caption effects for rendering
-  const activeEffects = getActiveEffects(currentTime);
-  const captionEffects = activeEffects.filter((effect: Effect) => effect.type === 'caption');
-
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-[#0a0a0a] rounded-lg overflow-hidden">
-      <div className="relative" style={{ aspectRatio: '9/16', maxWidth: '100%', maxHeight: '100%' }}>
-        <canvas
-          ref={canvasRef}
-          width={width}
-          height={height}
-          className="w-full h-full rounded"
-        />
-        {/* Render caption overlays */}
-        {captionEffects.map((effect: Effect) => {
-          const duration = effect.timelineEnd - effect.timelineStart;
-          const progress = (currentTime - effect.timelineStart) / duration;
-          return (
-            <CaptionOverlay
-              key={effect.id}
-              caption={effect.properties as CaptionProperties}
-              progress={progress}
-              duration={duration}
-            />
-          );
-        })}
-      </div>
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        className="max-w-full max-h-full rounded"
+        style={{ aspectRatio: '9/16' }}
+      />
     </div>
   );
 });

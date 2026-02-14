@@ -110,6 +110,7 @@ export interface Transform {
 export class WebGLVideoRenderer {
   private gl: WebGL2RenderingContext;
   private canvas: HTMLCanvasElement;
+  private offscreenCanvas: OffscreenCanvas;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private program: WebGLProgram;
   private texture: WebGLTexture;
@@ -127,14 +128,25 @@ export class WebGLVideoRenderer {
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
+
+    // Create offscreen canvas for WebGL rendering
+    this.offscreenCanvas = new OffscreenCanvas(width, height);
     this.width = width;
     this.height = height;
 
-    const gl = canvas.getContext('webgl2');
+    // Get WebGL context from offscreen canvas
+    const gl = this.offscreenCanvas.getContext('webgl2');
     if (!gl) {
       throw new Error('WebGL2 not supported');
     }
     this.gl = gl;
+
+    // Get 2D context from main canvas for compositing
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) {
+      throw new Error('2D context not supported');
+    }
+    this.ctx2d = ctx2d;
 
     // Create shaders and program
     const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexShaderSource);
@@ -249,6 +261,12 @@ export class WebGLVideoRenderer {
     const gl = this.gl;
     gl.clearColor(0.04, 0.04, 0.04, 1.0); // #0a0a0a
     gl.clear(gl.COLOR_BUFFER_BIT);
+
+    // Clear main canvas
+    if (this.ctx2d) {
+      this.ctx2d.fillStyle = '#0a0a0a';
+      this.ctx2d.fillRect(0, 0, this.width, this.height);
+    }
   }
 
   render(
@@ -294,19 +312,16 @@ export class WebGLVideoRenderer {
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
+
+    // Composite offscreen WebGL canvas onto main canvas
+    if (this.ctx2d) {
+      this.ctx2d.drawImage(this.offscreenCanvas as unknown as CanvasImageSource, 0, 0);
+    }
   }
 
   // Render captions on top of the WebGL-rendered video
   renderCaptions(captions: CaptionData[]): void {
     if (captions.length === 0) return;
-
-    // Get 2D context for text rendering (preserves WebGL content)
-    if (!this.ctx2d) {
-      this.ctx2d = this.canvas.getContext('2d', {
-        willReadFrequently: false,
-        desynchronized: true
-      });
-    }
 
     const ctx = this.ctx2d;
     if (!ctx) return;
@@ -334,7 +349,6 @@ export class WebGLVideoRenderer {
 
       // Set font
       ctx.font = `${fontWeight} ${relativeFontSize}px ${fontFamily}`;
-      ctx.textAlign = alignment;
       ctx.textBaseline = 'middle';
 
       // Calculate position
@@ -357,10 +371,11 @@ export class WebGLVideoRenderer {
       const relativePadding = (padding / 960) * this.height;
       const relativeRadius = (borderRadius / 960) * this.height;
 
-      // Calculate background box
-      let bgX = x;
-      if (alignment === 'center') bgX = x - totalWidth / 2;
-      else if (alignment === 'right') bgX = x - totalWidth;
+      // Calculate starting X position based on alignment
+      let textStartX = x;
+      if (alignment === 'center') textStartX = x - totalWidth / 2;
+      else if (alignment === 'right') textStartX = x - totalWidth;
+
       const bgY = y - textHeight / 2;
       const bgWidth = totalWidth + relativePadding * 2;
       const bgHeight = textHeight + relativePadding * 2;
@@ -381,7 +396,7 @@ export class WebGLVideoRenderer {
         ctx.fillStyle = backgroundColor;
         ctx.beginPath();
         ctx.roundRect(
-          bgX - relativePadding,
+          textStartX - relativePadding,
           bgY - relativePadding,
           bgWidth,
           bgHeight,
@@ -396,8 +411,9 @@ export class WebGLVideoRenderer {
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 0;
 
-      // Draw text with word highlighting
-      let currentX = bgX;
+      // Draw text with word highlighting (always use left alignment for manual positioning)
+      ctx.textAlign = 'left';
+      let currentX = textStartX;
       wordTexts.forEach((word, i) => {
         const isHighlighted = i === currentWordIndex;
         const wordColor = isHighlighted ? (highlightColor || '#FFD700') : color;
