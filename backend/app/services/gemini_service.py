@@ -135,9 +135,9 @@ class GeminiClient:
             )
         ]
 
-        config = types.GenerateContentConfig(
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-        )
+        # NOTE: `google-genai`'s ThinkingConfig schema changes across versions.
+        # Some releases reject `thinking_budget`; keeping config minimal avoids 500s.
+        config = types.GenerateContentConfig()
 
         resp = self._client.models.generate_content(
             model=self._model,
