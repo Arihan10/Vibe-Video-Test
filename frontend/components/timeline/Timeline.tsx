@@ -10,22 +10,20 @@ import Playhead from './Playhead';
 
 export default function Timeline() {
   const { currentTime, duration, seek } = usePlayer();
-  const { editData, selectedClipId, selectClip } = useEditor();
+  const { editData, selectedClipId, selectClip, updateClip } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const [timelineHeight, setTimelineHeight] = useState(240); // Default 240px
   const [isResizing, setIsResizing] = useState(false);
 
-  const handleScrub = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!timelineRef.current) return;
-    const rect = timelineRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - 96;
-    const percentage = Math.max(0, Math.min(1, x / (rect.width - 96)));
-    const newTime = percentage * duration;
-    seek(newTime);
-  };
-
   const handleClipClick = (layerId: string, clipId: string) => {
     selectClip(layerId, clipId);
+  };
+
+  const handleClipDrag = (layerId: string, clipId: string, newStart: number, newEnd: number) => {
+    updateClip(layerId, clipId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+    });
   };
 
   const handleResizeStart = (e: React.MouseEvent) => {
@@ -64,7 +62,7 @@ export default function Timeline() {
         <TimelineHeader />
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="relative" ref={timelineRef}>
-            <TimeRuler duration={duration} />
+            <TimeRuler duration={duration} onSeek={seek} />
             <div className="relative">
               {editData.layers.map((layer) => (
                 <TimelineLayer
@@ -74,32 +72,13 @@ export default function Timeline() {
                   currentTime={currentTime}
                   selectedClipId={selectedClipId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
+                  onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-24 right-0 pointer-events-none">
                 <Playhead position={playheadPosition} />
               </div>
             </div>
-            <div
-              className="absolute top-8 bottom-0 left-24 right-0 cursor-pointer"
-              onMouseDown={(e) => {
-                handleScrub(e);
-                const handleMouseMove = (moveEvent: MouseEvent) => {
-                  const rect = timelineRef.current?.getBoundingClientRect();
-                  if (!rect) return;
-                  const x = moveEvent.clientX - rect.left - 96;
-                  const percentage = Math.max(0, Math.min(1, x / (rect.width - 96)));
-                  const newTime = percentage * duration;
-                  seek(newTime);
-                };
-                const handleMouseUp = () => {
-                  document.removeEventListener('mousemove', handleMouseMove);
-                  document.removeEventListener('mouseup', handleMouseUp);
-                };
-                document.addEventListener('mousemove', handleMouseMove);
-                document.addEventListener('mouseup', handleMouseUp);
-              }}
-            />
           </div>
         </div>
       </div>

@@ -10,6 +10,7 @@ interface TimelineLayerProps {
   currentTime: number;
   selectedClipId: string | null;
   onClipClick: (clipId: string) => void;
+  onClipDrag: (clipId: string, newStart: number, newEnd: number) => void;
 }
 
 export default function TimelineLayer({
@@ -18,6 +19,7 @@ export default function TimelineLayer({
   currentTime,
   selectedClipId,
   onClipClick,
+  onClipDrag,
 }: TimelineLayerProps) {
   return (
     <div className="flex border-b border-gray-700">
@@ -43,6 +45,7 @@ export default function TimelineLayer({
             duration={duration}
             isActive={selectedClipId === clip.id}
             onClick={() => onClipClick(clip.id)}
+            onDrag={(newStart, newEnd) => onClipDrag(clip.id, newStart, newEnd)}
           />
         ))}
       </div>
