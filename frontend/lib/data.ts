@@ -10,20 +10,32 @@ export type TimelineData = typeof import("@twick/timeline").INITIAL_TIMELINE_DAT
 export const INITIAL_TIMELINE_DATA: TimelineData = {
   tracks: [
     {
-      type: "element",
+      type: "element", // Corresponds to: ??
       id: "t-sample",
-      name: "sample",
+      name: "sample", // name vs id - is name visible from frontend
       elements: [
         {
-          id: "e-sample",
+          id: "e-sample", 
           trackId: "t-sample",
           name: "sample",
           type: "text",
-          s: 0,
-          e: 5,
-          props: {
+          s: 0, // start
+          e: 5, // end
+          props: { // what are the props?
             text: "Hello Andrew Denger",
-            fill: "#FFFFFF",
+            fill: "#FFFFFF", // how to make this actual video?
+          },
+        },
+        {
+          id: "e-sample2", 
+          trackId: "t-sample",
+          name: "sample",
+          type: "text",
+          s: 0, // start
+          e: 5, // end
+          props: { // what are the props?
+            text: "Hello Kenny Wu",
+            fill: "#FFFFFF", // how to make this actual video?
           },
         },
       ],
