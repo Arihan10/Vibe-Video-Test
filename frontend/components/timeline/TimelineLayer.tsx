@@ -1,6 +1,6 @@
 'use client';
 
-import type { Layer } from '@/lib/types';
+import type { Layer, AudioProperties } from '@/lib/types';
 import TimelineClip from './TimelineClip';
 import TimelineEffect from './TimelineEffect';
 import { useEditor } from '@/contexts/EditorContext';
@@ -18,6 +18,7 @@ interface TimelineLayerProps {
   onEffectDoubleClick: (effectId: string) => void;
   onEffectDrag: (effectId: string, newStart: number, newEnd: number) => void;
   onEffectResize: (effectId: string, newStart: number, newEnd: number) => void;
+  onAudioUpdate: (clipId: string, audioProps: Partial<AudioProperties>) => void;
 }
 
 export default function TimelineLayer({
@@ -33,8 +34,12 @@ export default function TimelineLayer({
   onEffectDoubleClick,
   onEffectDrag,
   onEffectResize,
+  onAudioUpdate,
 }: TimelineLayerProps) {
   const { getSegment } = useEditor();
+
+  // Check if this is an A-roll layer (has audio)
+  const isArollLayer = layer.zIndex === 0 || layer.id.includes('main') || layer.id.includes('video-main');
 
   const getLayerIcon = () => {
     if (layer.type === 'effects') {
@@ -59,6 +64,7 @@ export default function TimelineLayer({
       </svg>
     );
   };
+
   return (
     <div className="flex border-b border-gray-700">
       <div className="w-36 shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
@@ -73,6 +79,7 @@ export default function TimelineLayer({
           const segment = getSegment(clip.segmentId);
           const segmentDuration = segment ? segment.sourceEnd - segment.sourceStart : undefined;
           const thumbnails = segment?.thumbnails;
+          const sourcePath = segment?.src ?? clip.src;
 
           return (
             <TimelineClip
@@ -89,6 +96,8 @@ export default function TimelineLayer({
               otherClips={layer.clips || []}
               segmentDuration={segmentDuration}
               thumbnails={thumbnails}
+              onAudioUpdate={isArollLayer ? (audioProps) => onAudioUpdate(clip.id, audioProps) : undefined}
+              sourcePath={isArollLayer ? sourcePath : undefined}
             />
           );
         })}

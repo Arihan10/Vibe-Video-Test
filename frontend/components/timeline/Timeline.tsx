@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
+import type { AudioProperties } from '@/lib/types';
 import TimelineHeader from './TimelineHeader';
 import TimeRuler from './TimeRuler';
 import TimelineLayer from './TimelineLayer';
@@ -22,6 +23,7 @@ export default function Timeline() {
     renameClip,
     updateEffect,
     setEditData,
+    updateClipAudio,
   } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -120,6 +122,10 @@ export default function Timeline() {
     if (!editingEffect) return;
     updateEffect(editingEffect.layerId, editingEffect.effect.id, { properties });
     setEditingEffect(null);
+  };
+
+  const handleAudioUpdate = (layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => {
+    updateClipAudio(layerId, clipId, audioProps);
   };
 
   const handleResizeStart = (e: React.MouseEvent) => {
@@ -222,6 +228,7 @@ export default function Timeline() {
                   onEffectDoubleClick={(effectId) => handleEffectDoubleClick(layer.id, effectId)}
                   onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
                   onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
+                  onAudioUpdate={(clipId, audioProps) => handleAudioUpdate(layer.id, clipId, audioProps)}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">
