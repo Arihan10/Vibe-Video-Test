@@ -80,6 +80,7 @@ export default function TimelineLayer({
           const segmentDuration = segment ? segment.sourceEnd - segment.sourceStart : undefined;
           const thumbnails = segment?.thumbnails;
           const sourcePath = segment?.src ?? clip.src;
+          const segmentSourceStart = segment?.sourceStart ?? 0;
 
           return (
             <TimelineClip
@@ -96,6 +97,7 @@ export default function TimelineLayer({
               otherClips={layer.clips || []}
               segmentDuration={segmentDuration}
               thumbnails={thumbnails}
+              segmentSourceStart={segmentSourceStart}
               onAudioUpdate={isArollLayer ? (audioProps) => onAudioUpdate(clip.id, audioProps) : undefined}
               sourcePath={isArollLayer ? sourcePath : undefined}
             />

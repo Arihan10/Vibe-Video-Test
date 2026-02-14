@@ -27,7 +27,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   // Generate thumbnails for a video segment
   const generateThumbnails = useCallback(async (video: HTMLVideoElement, segment: Segment): Promise<string[]> => {
     const thumbnails: string[] = [];
-    const thumbnailInterval = 0.2; // Generate thumbnail every 0.2 seconds (5 per second)
+    const thumbnailInterval = 1.0; // Generate thumbnail every 1 second
     const thumbnailWidth = 80;
     const thumbnailHeight = 142;
 
@@ -37,11 +37,14 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return thumbnails;
 
-    // Capture thumbnails at regular intervals
-    for (let time = segment.sourceStart; time < segment.sourceEnd; time += thumbnailInterval) {
+    // Capture thumbnails for the ENTIRE video at regular intervals (1 per second)
+    const videoDuration = video.duration;
+    for (let time = 0; time < videoDuration; time += thumbnailInterval) {
       try {
-        // Seek to the time
-        video.currentTime = Math.min(time, segment.sourceEnd - 0.01);
+        // Seek to the time (add small offset to avoid black frames at 0s)
+        const seekTime = time === 0 ? 0.05 : time;
+        video.currentTime = Math.min(seekTime, videoDuration - 0.01);
+
         await new Promise<void>((resolve) => {
           const onSeeked = () => {
             video.removeEventListener('seeked', onSeeked);
@@ -51,6 +54,9 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           // Add timeout in case seeked never fires
           setTimeout(() => resolve(), 100);
         });
+
+        // Wait a bit for the frame to actually render
+        await new Promise(resolve => setTimeout(resolve, 10));
 
         // Draw the frame to canvas
         ctx.drawImage(video, 0, 0, thumbnailWidth, thumbnailHeight);
@@ -83,6 +89,17 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, []);
 
+  // Cleanup video pool on component unmount only
+  useEffect(() => {
+    return () => {
+      videoPoolRef.current.forEach(video => {
+        video.src = '';
+        video.load();
+      });
+      videoPoolRef.current.clear();
+    };
+  }, []);
+
   // Preload video pool (one video element per segment)
   useEffect(() => {
     const videoPool = videoPoolRef.current;
@@ -110,11 +127,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       video.onloadedmetadata = async () => {
         durationsMap.set(segment.id, video.duration);
 
-        // Update segment with actual video duration (only if not set)
-        if (segment.duration !== video.duration) {
-          updateSegment(segment.id, { duration: video.duration });
-        }
-
         // Validate segment range
         if (segment.sourceEnd > video.duration) {
           console.warn(
@@ -124,12 +136,27 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           );
         }
 
-        // Generate thumbnails if not already present (skip if already has thumbnails)
-        if (!segment.thumbnails || segment.thumbnails.length === 0) {
-          const thumbnails = await generateThumbnails(video, segment);
-          // Only update if we actually generated thumbnails
-          if (thumbnails.length > 0) {
-            updateSegment(segment.id, { thumbnails });
+        // Batch updates: generate thumbnails and update duration together
+        const needsDuration = segment.duration !== video.duration;
+        const needsThumbnails = !segment.thumbnails || segment.thumbnails.length === 0;
+
+        if (needsDuration || needsThumbnails) {
+          const updates: Partial<Segment> = {};
+
+          if (needsDuration) {
+            updates.duration = video.duration;
+          }
+
+          if (needsThumbnails) {
+            const thumbnails = await generateThumbnails(video, segment);
+            if (thumbnails.length > 0) {
+              updates.thumbnails = thumbnails;
+            }
+          }
+
+          // Single update to prevent flashing
+          if (Object.keys(updates).length > 0) {
+            updateSegment(segment.id, updates);
           }
         }
       };
@@ -152,13 +179,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       }
     });
 
-    return () => {
-      videoPool.forEach(video => {
-        video.src = '';
-        video.load();
-      });
-      videoPool.clear();
-    };
+    // No cleanup needed - video elements persist in ref
+    // They're only removed when segments are deleted (handled above)
   }, [editData.segments, generateThumbnails, updateSegment]);
 
   // Initialize audio playback manager
