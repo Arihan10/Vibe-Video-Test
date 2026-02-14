@@ -1,64 +1,78 @@
 {
-  "duration": 100,
+  "fps": 30,
+  "duration": 15.0,
+  "size": {
+    "w": 1080,
+    "h": 1920
+  },
   "layers": [
     {
-      "id": "Video",
-      "zIndex": 1,
+      "id": "video-main",
+      "type": "video",
+      "zIndex": 0,
       "clips": [
         {
-          "id": "Intro",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 0,
-          "sourceEnd": 20,
-          "timelineStart": 0,
-          "timelineEnd": 20,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
+          "id": "clip1",
+          "src": "/videos/IMG_0660.MOV",
+          "sourceStart": 0.0,
+          "sourceEnd": 5.0,
+          "timelineStart": 0.0,
+          "timelineEnd": 5.0,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.0,
+            "rotation": 0
+          }
         },
         {
-          "id": "Main Content",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 20,
-          "sourceEnd": 60,
-          "timelineStart": 20,
-          "timelineEnd": 60,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
+          "id": "clip2",
+          "src": "/videos/IMG_0661.MOV",
+          "sourceStart": 0.0,
+          "sourceEnd": 5.0,
+          "timelineStart": 5.0,
+          "timelineEnd": 10.0,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.0,
+            "rotation": 0
+          }
         },
         {
-          "id": "Demo",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 60,
-          "sourceEnd": 80,
-          "timelineStart": 60,
-          "timelineEnd": 80,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
-        },
-        {
-          "id": "Conclusion",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 80,
-          "sourceEnd": 100,
-          "timelineStart": 80,
-          "timelineEnd": 100,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
+          "id": "clip3",
+          "src": "/videos/IMG_0682.MOV",
+          "sourceStart": 0.0,
+          "sourceEnd": 5.0,
+          "timelineStart": 10.0,
+          "timelineEnd": 15.0,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.0,
+            "rotation": 0
+          }
         }
       ]
     },
     {
-      "id": "Audio",
-      "zIndex": 0,
+      "id": "broll-layer",
+      "type": "video",
+      "zIndex": 1,
       "clips": [
         {
-          "id": "Background Music",
-          "src": "/placeholder-audio.mp3",
-          "sourceStart": 0,
-          "sourceEnd": 100,
-          "timelineStart": 0,
-          "timelineEnd": 100,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "id": "broll1",
+          "src": "/videos/IMG_0660.MOV",
+          "sourceStart": 5.0,
+          "sourceEnd": 8.0,
+          "timelineStart": 7.0,
+          "timelineEnd": 10.0,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.0,
+            "rotation": 0
+          },
           "opacity": 1.0
         }
       ]

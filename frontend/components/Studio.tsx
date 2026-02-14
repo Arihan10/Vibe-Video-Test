@@ -1,24 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
-import { PlayerProvider, usePlayer } from '@/contexts/PlayerContext';
+import { useState, useEffect } from 'react';
+import { PlayerProvider } from '@/contexts/PlayerContext';
 import { EditorProvider, useEditor } from '@/contexts/EditorContext';
+import { usePlayer } from '@/contexts/PlayerContext';
 import TranscriptPanel from './transcript/TranscriptPanel';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import AIInput from './ai/AIInput';
-import SuggestionsPanel from './suggestions/SuggestionsPanel';
-import ActionToolbar from './toolbar/ActionToolbar';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
 import type { Transcript, TranscriptWord } from '@/lib/types';
 
 function StudioContent() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(true);
-  const { setEditData, setTranscript } = useEditor();
+  const { editData, setEditData, setTranscript } = useEditor();
   const { setDuration } = usePlayer();
 
-  const handleVideoUploaded = async (file: File, duration: number, videoUrl: string) => {
+  const handleVideoUploaded = async (_file: File, duration: number, videoUrl: string) => {
     // Convert the AssemblyAI format to our app's format
     const convertTranscript = async (): Promise<Transcript> => {
       try {
@@ -26,11 +25,19 @@ function StudioContent() {
         const data = await response.json();
 
         // Convert words from AssemblyAI format (milliseconds) to our format (seconds)
-        const words: TranscriptWord[] = data.words.map((word: any, index: number) => ({
+        interface AssemblyAIWord {
+          text: string;
+          start: number;
+          end: number;
+          confidence?: number;
+          speaker?: string;
+        }
+
+        const words: TranscriptWord[] = data.words.map((word: AssemblyAIWord, index: number) => ({
           id: `w${index + 1}`,
           text: word.text,
           start: word.start / 1000, // Convert milliseconds to seconds
-          end: word.end / 1000,
+          end: word.end / 1000,     // Convert milliseconds to seconds
         }));
 
         return { words };
@@ -49,11 +56,11 @@ function StudioContent() {
       duration: duration,
       layers: [
         {
-          id: 'video-layer',
+          id: 'Video',
           zIndex: 1,
           clips: [
             {
-              id: 'uploaded-video',
+              id: 'Uploaded Video',
               src: videoUrl,
               sourceStart: 0,
               sourceEnd: duration,
@@ -71,6 +78,11 @@ function StudioContent() {
     setDuration(duration);
     setIsUploadModalOpen(false);
   };
+
+  // Sync duration from editData to player
+  useEffect(() => {
+    setDuration(editData.duration);
+  }, [editData.duration, setDuration]);
 
   return (
     <div className="flex flex-col h-screen bg-[#0a0a0a] overflow-hidden">
