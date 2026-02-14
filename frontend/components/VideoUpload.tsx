@@ -38,9 +38,13 @@ export default function VideoUpload({
   const [error, setError] = useState<string | null>(null);
   const [storageSize, setStorageSize] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasLoadedRef = useRef(false);
 
-  // Load stored videos from localStorage on mount
+  // Load stored videos from localStorage on mount (only once)
   useEffect(() => {
+    if (hasLoadedRef.current || !isOpen) return;
+    hasLoadedRef.current = true;
+
     const storedVideos = transcriptStorage.getAll();
     const loadedFiles: UploadedFile[] = storedVideos.map((video) => ({
       id: video.id,
@@ -53,7 +57,7 @@ export default function VideoUpload({
     }));
     setFiles(loadedFiles);
     setStorageSize(transcriptStorage.getStorageSize());
-  }, []);
+  }, [isOpen]);
 
   // Update storage size whenever files change
   useEffect(() => {
@@ -364,7 +368,7 @@ export default function VideoUpload({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-modal="video-upload">
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"

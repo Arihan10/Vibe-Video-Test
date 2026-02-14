@@ -157,15 +157,18 @@ function StudioContent() {
       <Timeline />
 
       {/* Upload Modal */}
-      <VideoUpload
-        endpoint="/api/v1/videos"
-        maxFiles={10}
-        maxSizeMB={500}
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        onVideoUploaded={handleVideoUploaded}
-        onTranscriptReady={handleTranscriptReady}
-      />
+      {isUploadModalOpen && (
+        <VideoUpload
+          key="upload-modal"
+          endpoint="/api/v1/videos"
+          maxFiles={10}
+          maxSizeMB={500}
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onVideoUploaded={handleVideoUploaded}
+          onTranscriptReady={handleTranscriptReady}
+        />
+      )}
     </div>
   );
 }
