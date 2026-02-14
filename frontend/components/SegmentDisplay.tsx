@@ -1,42 +1,252 @@
 "use client";
 
 import { useState } from "react";
+import transcriptData from "@/lib/mockTranscript.json";
 
-// Mock segments - replace with real data from backend
-const initialSegments = [
-  { id: 1, text: "Welcome to this video tutorial" },
-  { id: 2, text: "Today we're going to learn about" },
-  { id: 3, text: "the basics of video editing" },
-  { id: 4, text: "It's really simple once you get started" },
-  { id: 5, text: "Let me show you how it works" },
-  { id: 6, text: "This is another segment" },
-  { id: 7, text: "And here's one more" },
-  { id: 8, text: "Keep going with more content" },
-  { id: 9, text: "This should be scrollable" },
-  { id: 10, text: "When there's too much content" },
-];
+type Word = {
+  text: string;
+  start: number;
+  end: number;
+};
+
+type Segment = {
+  id: number;
+  type: "video" | "b-roll" | "silence";
+  text: string;
+  words: Word[];
+  startTime: number;
+  endTime: number;
+  sourceVideo: string;
+  bRollFor?: number;
+};
+
+const initialSegments: Segment[] = transcriptData.segments as Segment[];
 
 export default function SegmentDisplay() {
   const [segments, setSegments] = useState(initialSegments);
-  const [activeSegmentId, setActiveSegmentId] = useState(1);
+  const [selectedWord, setSelectedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [isSwapMode, setIsSwapMode] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [draggedWord, setDraggedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [dragOverWord, setDragOverWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [hoveredWord, setHoveredWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [hoveredSegmentId, setHoveredSegmentId] = useState<number | null>(null);
 
-  const handleKeyDown = (e: React.KeyboardEvent, id: number) => {
-    if (e.key === "Backspace") {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Backspace" && selectedWord) {
       e.preventDefault();
-      const segment = segments.find(seg => seg.id === id);
+
+      const segmentIndex = segments.findIndex(seg => seg.id === selectedWord.segmentId);
+      const segment = segments[segmentIndex];
       if (!segment) return;
 
-      const words = segment.text.split(" ");
-      if (words.length > 0) {
-        words.pop(); // Remove last word
-        const newText = words.join(" ");
+      const newWords = [...segment.words];
+      newWords.splice(selectedWord.wordIndex, 1);
+
+      // Determine next word to select
+      let nextSegmentId: number;
+      let nextWordIndex: number;
+
+      if (newWords.length > 0) {
+        nextSegmentId = selectedWord.segmentId;
+        nextWordIndex = Math.max(0, selectedWord.wordIndex - 1);
+      } else if (segmentIndex > 0) {
+        const prevSegment = segments[segmentIndex - 1];
+        nextSegmentId = prevSegment.id;
+        nextWordIndex = prevSegment.words.length - 1;
+      } else {
+        setSelectedWord(null);
         setSegments(segments.map(seg =>
-          seg.id === id ? { ...seg, text: newText } : seg
+          seg.id === selectedWord.segmentId ? { ...seg, words: [], text: "" } : seg
         ));
+        return;
       }
+
+      const newText = newWords.map(w => w.text).join(" ");
+      setSegments(segments.map(seg =>
+        seg.id === selectedWord.segmentId ? { ...seg, words: newWords, text: newText } : seg
+      ));
+
+      setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
     }
+  };
+
+  const handleWordClick = (e: React.MouseEvent, segmentId: number, wordIndex: number) => {
+    e.stopPropagation();
+    setSelectedWord({ segmentId, wordIndex });
+  };
+
+  const handleSegmentClick = () => {
+    setSelectedWord(null);
+  };
+
+  const handleWordDragStart = (e: React.DragEvent, segmentId: number, wordIndex: number) => {
+    setDraggedWord({ segmentId, wordIndex });
+  };
+
+  const handleWordDragOver = (e: React.DragEvent, segmentId: number, wordIndex: number) => {
+    e.preventDefault();
+    setDragOverWord({ segmentId, wordIndex });
+  };
+
+  const handleWordDragLeave = () => {
+    setDragOverWord(null);
+  };
+
+  const handleWordDrop = (e: React.DragEvent, targetSegmentId: number, targetWordIndex: number) => {
+    e.preventDefault();
+    if (!draggedWord) return;
+
+    // Don't do anything if dropping in same position
+    if (draggedWord.segmentId === targetSegmentId && draggedWord.wordIndex === targetWordIndex) {
+      setDraggedWord(null);
+      setDragOverWord(null);
+      return;
+    }
+
+    let newSegments = [...segments];
+    let nextId = Math.max(...segments.map(s => s.id)) + 1;
+
+    // Find source and target segments
+    const sourceSegIndex = newSegments.findIndex(s => s.id === draggedWord.segmentId);
+    const targetSegIndex = newSegments.findIndex(s => s.id === targetSegmentId);
+
+    if (sourceSegIndex === -1 || targetSegIndex === -1) return;
+
+    const sourceSegment = newSegments[sourceSegIndex];
+    const targetSegment = newSegments[targetSegIndex];
+
+    // Get the word being moved
+    const wordToMove = sourceSegment.words[draggedWord.wordIndex];
+
+    // Split source segment into segments (before moved word, after moved word)
+    const sourceBeforeWords = sourceSegment.words.slice(0, draggedWord.wordIndex);
+    const sourceAfterWords = sourceSegment.words.slice(draggedWord.wordIndex + 1);
+
+    // Split target segment (before drop position, after drop position)
+    const targetBeforeWords = targetSegment.words.slice(0, targetWordIndex);
+    const targetAfterWords = targetSegment.words.slice(targetWordIndex);
+
+    // Create new segments to replace the old ones
+    const replacementSegments: Segment[] = [];
+
+    // Process in order based on which comes first
+    const sourceFirst = sourceSegIndex < targetSegIndex;
+
+    if (sourceFirst) {
+      // Source segment splits
+      if (sourceBeforeWords.length > 0) {
+        replacementSegments.push({
+          ...sourceSegment,
+          id: nextId++,
+          words: sourceBeforeWords,
+          text: sourceBeforeWords.map(w => w.text).join(" ")
+        });
+      }
+      if (sourceAfterWords.length > 0) {
+        replacementSegments.push({
+          ...sourceSegment,
+          id: nextId++,
+          words: sourceAfterWords,
+          text: sourceAfterWords.map(w => w.text).join(" ")
+        });
+      }
+
+      // Keep segments between source and target
+      for (let i = sourceSegIndex + 1; i < targetSegIndex; i++) {
+        replacementSegments.push(newSegments[i]);
+      }
+
+      // Target segment splits
+      if (targetBeforeWords.length > 0) {
+        replacementSegments.push({
+          ...targetSegment,
+          id: nextId++,
+          words: targetBeforeWords,
+          text: targetBeforeWords.map(w => w.text).join(" ")
+        });
+      }
+      // Moved word as its own segment
+      replacementSegments.push({
+        ...sourceSegment,
+        id: nextId++,
+        words: [wordToMove],
+        text: wordToMove.text
+      });
+      if (targetAfterWords.length > 0) {
+        replacementSegments.push({
+          ...targetSegment,
+          id: nextId++,
+          words: targetAfterWords,
+          text: targetAfterWords.map(w => w.text).join(" ")
+        });
+      }
+
+      // Remove old segments and insert new ones
+      newSegments.splice(sourceSegIndex, targetSegIndex - sourceSegIndex + 1, ...replacementSegments);
+    } else {
+      // Target comes before source
+      // Target segment splits
+      if (targetBeforeWords.length > 0) {
+        replacementSegments.push({
+          ...targetSegment,
+          id: nextId++,
+          words: targetBeforeWords,
+          text: targetBeforeWords.map(w => w.text).join(" ")
+        });
+      }
+      // Moved word as its own segment
+      replacementSegments.push({
+        ...sourceSegment,
+        id: nextId++,
+        words: [wordToMove],
+        text: wordToMove.text
+      });
+      if (targetAfterWords.length > 0) {
+        replacementSegments.push({
+          ...targetSegment,
+          id: nextId++,
+          words: targetAfterWords,
+          text: targetAfterWords.map(w => w.text).join(" ")
+        });
+      }
+
+      // Keep segments between target and source
+      for (let i = targetSegIndex + 1; i < sourceSegIndex; i++) {
+        replacementSegments.push(newSegments[i]);
+      }
+
+      // Source segment splits
+      if (sourceBeforeWords.length > 0) {
+        replacementSegments.push({
+          ...sourceSegment,
+          id: nextId++,
+          words: sourceBeforeWords,
+          text: sourceBeforeWords.map(w => w.text).join(" ")
+        });
+      }
+      if (sourceAfterWords.length > 0) {
+        replacementSegments.push({
+          ...sourceSegment,
+          id: nextId++,
+          words: sourceAfterWords,
+          text: sourceAfterWords.map(w => w.text).join(" ")
+        });
+      }
+
+      // Remove old segments and insert new ones
+      newSegments.splice(targetSegIndex, sourceSegIndex - targetSegIndex + 1, ...replacementSegments);
+    }
+
+    setSegments(newSegments);
+    setDraggedWord(null);
+    setDragOverWord(null);
+  };
+
+  const handleWordDragEnd = () => {
+    setDraggedWord(null);
+    setDragOverWord(null);
   };
 
   const handleDragStart = (index: number) => {
@@ -70,71 +280,150 @@ export default function SegmentDisplay() {
     setDragOverIndex(null);
   };
 
-  return (
-    <aside className="w-96 bg-black overflow-y-auto h-screen">
-      <div className="p-12">
-        <div className="space-y-2">
-          {segments.map((segment, index) => (
-            <div
-              key={segment.id}
-              className={`
-                flex items-center gap-3 group transition-all duration-200
-                ${draggedIndex === index ? 'opacity-50' : 'opacity-100'}
-                ${dragOverIndex === index && draggedIndex !== index ? 'border-t-2 border-blue-500 pt-2' : ''}
-              `}
-              onDragOver={(e) => handleDragOver(e, index)}
-              onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, index)}
-            >
-              {/* Drag Handle */}
-              <div
-                draggable
-                onDragStart={() => handleDragStart(index)}
-                onDragEnd={handleDragEnd}
-                className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+  // Continuous flow view (word mode)
+  const renderContinuousFlow = () => {
+    return (
+      <div
+        className="text-xl font-semibold leading-relaxed"
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+      >
+        {segments.map((segment) => {
+          if (segment.type === "silence") {
+            return (
+              <span
+                key={segment.id}
+                className="text-xs italic text-gray-500"
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  className="text-gray-500"
-                >
-                  <circle cx="7" cy="5" r="1.5" />
-                  <circle cx="13" cy="5" r="1.5" />
-                  <circle cx="7" cy="10" r="1.5" />
-                  <circle cx="13" cy="10" r="1.5" />
-                  <circle cx="7" cy="15" r="1.5" />
-                  <circle cx="13" cy="15" r="1.5" />
-                </svg>
-              </div>
+                [silence]{" "}
+              </span>
+            );
+          }
 
-              {/* Text Content */}
-              <div
-                onClick={() => setActiveSegmentId(segment.id)}
-                onKeyDown={(e) => handleKeyDown(e, segment.id)}
-                tabIndex={0}
-                className="flex-1 cursor-pointer outline-none"
-              >
-                <p
-                  className={`
-                    text-xl font-semibold leading-tight transition-colors duration-200
-                    ${activeSegmentId === segment.id ? 'text-white' : 'text-gray-600 hover:text-white'}
-                  `}
-                >
-                  {segment.text.split(" ").map((word, wordIndex) => (
-                    <span key={wordIndex}>
-                      <span className="hover:underline hover:decoration-2 hover:underline-offset-4 transition-all duration-200">
-                        {word}
-                      </span>
-                      {wordIndex < segment.text.split(" ").length - 1 ? " " : ""}
+          return (
+            <span key={segment.id}>
+              {segment.words.map((word, wordIndex) => {
+                const isSelected = selectedWord?.segmentId === segment.id && selectedWord?.wordIndex === wordIndex;
+                const isHoveredWord = hoveredWord?.segmentId === segment.id && hoveredWord?.wordIndex === wordIndex;
+                const isHoveredSegment = hoveredSegmentId === segment.id;
+                const isDraggedWord = draggedWord?.segmentId === segment.id && draggedWord?.wordIndex === wordIndex;
+                const isDropTarget = dragOverWord?.segmentId === segment.id && dragOverWord?.wordIndex === wordIndex;
+
+                return (
+                  <span key={`${segment.id}-${wordIndex}`}>
+                    <span
+                      draggable
+                      onDragStart={(e) => handleWordDragStart(e, segment.id, wordIndex)}
+                      onDragOver={(e) => handleWordDragOver(e, segment.id, wordIndex)}
+                      onDragLeave={handleWordDragLeave}
+                      onDrop={(e) => handleWordDrop(e, segment.id, wordIndex)}
+                      onDragEnd={handleWordDragEnd}
+                      onClick={(e) => handleWordClick(e, segment.id, wordIndex)}
+                      onMouseEnter={() => {
+                        setHoveredSegmentId(segment.id);
+                        setHoveredWord({ segmentId: segment.id, wordIndex });
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredSegmentId(null);
+                        setHoveredWord(null);
+                      }}
+                      className={`
+                        transition-all duration-150 cursor-pointer
+                        ${isHoveredSegment ? 'text-white' : 'text-gray-600'}
+                        ${isSelected || isHoveredWord ? 'underline decoration-2 underline-offset-4' : ''}
+                        ${isDraggedWord ? 'opacity-50' : ''}
+                        ${isDropTarget ? 'border-l-2 border-blue-500 pl-1' : ''}
+                      `}
+                    >
+                      {word.text}
                     </span>
-                  ))}
-                </p>
-              </div>
+                    {" "}
+                  </span>
+                );
+              })}
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // Segments mode view
+  const renderSegmentsMode = () => {
+    return (
+      <div className="space-y-2">
+        {segments.map((segment, index) => (
+          <div
+            key={segment.id}
+            className={`
+              flex items-center gap-3 group transition-all duration-200
+              ${draggedIndex === index ? 'opacity-50' : 'opacity-100'}
+              ${dragOverIndex === index && draggedIndex !== index ? 'border-t-2 border-blue-500 pt-2' : ''}
+            `}
+            onDragOver={(e) => handleDragOver(e, index)}
+            onDragLeave={handleDragLeave}
+            onDrop={(e) => handleDrop(e, index)}
+          >
+            {/* Drag Handle */}
+            <div
+              draggable
+              onDragStart={() => handleDragStart(index)}
+              onDragEnd={handleDragEnd}
+              className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="text-gray-500"
+              >
+                <circle cx="7" cy="5" r="1.5" />
+                <circle cx="13" cy="5" r="1.5" />
+                <circle cx="7" cy="10" r="1.5" />
+                <circle cx="13" cy="10" r="1.5" />
+                <circle cx="7" cy="15" r="1.5" />
+                <circle cx="13" cy="15" r="1.5" />
+              </svg>
             </div>
-          ))}
-        </div>
+
+            {/* Text Content */}
+            <div
+              onClick={handleSegmentClick}
+              className="flex-1 cursor-pointer"
+            >
+              <p className="text-xl font-semibold leading-tight transition-colors duration-200 text-gray-600 hover:text-white">
+                {segment.text || "[silence]"}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <aside className="w-96 bg-black overflow-y-auto h-screen flex flex-col">
+      {/* Header with toggle */}
+      <div className="p-6 border-b border-gray-800 flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-white">Transcript</h2>
+        <button
+          onClick={() => setIsSwapMode(!isSwapMode)}
+          className={`
+            px-3 py-1.5 rounded text-xs font-medium transition-all
+            ${isSwapMode
+              ? 'bg-blue-600 text-white'
+              : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+            }
+          `}
+        >
+          {isSwapMode ? 'Word Mode' : 'Segments Mode'}
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 p-8">
+        {isSwapMode ? renderSegmentsMode() : renderContinuousFlow()}
       </div>
     </aside>
   );
