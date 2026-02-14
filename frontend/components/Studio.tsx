@@ -1,11 +1,12 @@
 "use client";
 
 import { useBrowserRenderer, type BrowserRenderConfig } from "@twick/browser-render";
-import { INITIAL_TIMELINE_DATA, type VideoSettings, type ProjectJSON } from "@twick/studio";
+import { type VideoSettings, type ProjectJSON } from "@twick/studio";
 import { useEffect, useState } from "react";
 import VideoEditor from "@twick/video-editor";
 import { LivePlayerProvider } from "@twick/live-player";
 import { TimelineProvider } from "@twick/timeline";
+import { INITIAL_TIMELINE_DATA } from "@/lib/data";
 import "@twick/video-editor/dist/video-editor.css";
 
 const VIDEO_SIZE = {
@@ -13,7 +14,7 @@ const VIDEO_SIZE = {
   height: 1280,
 }
 
-export default function ExampleStudio() {
+export default function Studio() {
   const { render, progress, isRendering, error, reset } = useBrowserRenderer({
     width: VIDEO_SIZE.width,
     height: VIDEO_SIZE.height,
