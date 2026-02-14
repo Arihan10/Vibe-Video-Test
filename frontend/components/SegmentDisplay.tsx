@@ -474,7 +474,7 @@ export default function SegmentDisplay() {
   };
 
   return (
-    <aside className="w-96 bg-black overflow-y-auto h-screen flex flex-col">
+    <div className="w-96 bg-black overflow-y-auto flex flex-col">
       {/* Header with toggle */}
       <div className="p-6 border-b border-gray-800 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-white">Transcript</h2>
@@ -496,6 +496,6 @@ export default function SegmentDisplay() {
       <div className="flex-1 p-8">
         {isSwapMode ? renderSegmentsMode() : renderContinuousFlow()}
       </div>
-    </aside>
+    </div>
   );
 }
