@@ -5,7 +5,31 @@
  * will be bundled and visible in the browser. Do not put secrets here.
  */
 
-export type TimelineData = typeof import("@twick/timeline").INITIAL_TIMELINE_DATA;
+export interface TimelineData {
+  tracks: Track[];
+  version: number;
+}
+
+export interface Track {
+  type: string;
+  id: string;
+  name: string;
+  elements: Element[];
+}
+
+export interface Element {
+  id: string;
+  trackId: string;
+  name: string;
+  type: string;
+  s: number; // start time
+  e: number; // end time
+  props: {
+    text?: string;
+    fill?: string;
+    [key: string]: any;
+  };
+}
 
 export const INITIAL_TIMELINE_DATA: TimelineData = {
   tracks: [
