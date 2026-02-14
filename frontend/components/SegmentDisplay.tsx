@@ -474,7 +474,7 @@ export default function SegmentDisplay() {
   };
 
   return (
-    <div className="w-96 bg-black overflow-y-auto flex flex-col">
+    <div className="w-full h-full bg-black overflow-y-auto flex flex-col">
       {/* Header with toggle */}
       <div className="p-6 border-b border-gray-800 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-white">Transcript</h2>

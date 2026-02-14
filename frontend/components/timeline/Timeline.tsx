@@ -58,7 +58,7 @@ export default function Timeline() {
       {/* Resize handle */}
       <div
         onMouseDown={handleResizeStart}
-        className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-transparent'}`}
+        className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-gray-900'}`}
       />
       <div className="flex flex-col h-full overflow-hidden">
         <TimelineHeader />

@@ -35,7 +35,7 @@ export default function TimelineLayer({
           <span className="text-sm text-gray-300">{layer.id}</span>
         </div>
       </div>
-      <div className="relative flex-1 h-12 bg-[#2a2a2a]">
+      <div className="relative flex-1 h-16 bg-[#2a2a2a]">
         {layer.clips.map((clip) => (
           <TimelineClip
             key={clip.id}
