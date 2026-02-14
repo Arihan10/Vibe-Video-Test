@@ -4,6 +4,7 @@ import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export';
+import type { Segment } from '@/lib/types';
 import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
 
@@ -16,10 +17,52 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const lastTimeRef = useRef<number>(0);
 
   const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
-  const { getActiveClip, getSegment, editData } = useEditor();
+  const { getActiveClip, getSegment, editData, updateSegment } = useEditor();
 
   const width = 540;
   const height = 960;
+
+  // Generate thumbnails for a video segment
+  const generateThumbnails = useCallback(async (video: HTMLVideoElement, segment: Segment): Promise<string[]> => {
+    const thumbnails: string[] = [];
+    const thumbnailInterval = 0.2; // Generate thumbnail every 0.2 seconds (5 per second)
+    const thumbnailWidth = 80;
+    const thumbnailHeight = 142;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = thumbnailWidth;
+    canvas.height = thumbnailHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return thumbnails;
+
+    // Capture thumbnails at regular intervals
+    for (let time = segment.sourceStart; time < segment.sourceEnd; time += thumbnailInterval) {
+      try {
+        // Seek to the time
+        video.currentTime = Math.min(time, segment.sourceEnd - 0.01);
+        await new Promise<void>((resolve) => {
+          const onSeeked = () => {
+            video.removeEventListener('seeked', onSeeked);
+            resolve();
+          };
+          video.addEventListener('seeked', onSeeked);
+          // Add timeout in case seeked never fires
+          setTimeout(() => resolve(), 100);
+        });
+
+        // Draw the frame to canvas
+        ctx.drawImage(video, 0, 0, thumbnailWidth, thumbnailHeight);
+
+        // Convert to data URL
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+        thumbnails.push(dataUrl);
+      } catch (error) {
+        console.error('Failed to generate thumbnail:', error);
+      }
+    }
+
+    return thumbnails;
+  }, []);
 
   // Initialize WebGL renderer
   useEffect(() => {
@@ -62,7 +105,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       video.src = videoSrc;
 
       // Capture video duration when loaded
-      video.onloadedmetadata = () => {
+      video.onloadedmetadata = async () => {
         durationsMap.set(segment.id, video.duration);
 
         // Validate segment range
@@ -72,6 +115,14 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
             `sourceEnd (${segment.sourceEnd}s) exceeds video duration (${video.duration.toFixed(2)}s). ` +
             `Missing portion will show as grey.`
           );
+        }
+
+        // Generate thumbnails if not already present
+        if (!segment.thumbnails) {
+          console.log(`🖼️  Generating thumbnails for segment ${segment.id}...`);
+          const thumbnails = await generateThumbnails(video, segment);
+          updateSegment(segment.id, { thumbnails });
+          console.log(`✅ Generated ${thumbnails.length} thumbnails for ${segment.id}`);
         }
       };
 
@@ -100,7 +151,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       });
       videoPool.clear();
     };
-  }, [editData.segments]);
+  }, [editData.segments, generateThumbnails, updateSegment]);
 
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {

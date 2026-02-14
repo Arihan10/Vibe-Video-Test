@@ -14,6 +14,7 @@ interface EditorState {
   renameClip: (layerId: string, oldId: string, newId: string) => void;
   getActiveClip: (time: number) => Clip | null;
   getSegment: (segmentId: string) => Segment | undefined;
+  updateSegment: (segmentId: string, props: Partial<Segment>) => void;
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
   setEditData: (data: EditData) => void;
@@ -140,6 +141,16 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     return editData.segments?.find(seg => seg.id === segmentId);
   }, [editData.segments]);
 
+  const updateSegment = useCallback((segmentId: string, props: Partial<Segment>) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      segments: prevData.segments?.map((segment) => {
+        if (segment.id !== segmentId) return segment;
+        return { ...segment, ...props };
+      }),
+    }));
+  }, []);
+
   const validateSegment = useCallback((segment: Segment): { valid: boolean; message?: string } => {
     // Check basic validity
     if (segment.sourceStart < 0) {
@@ -176,6 +187,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     renameClip,
     getActiveClip,
     getSegment,
+    updateSegment,
     validateSegment,
     selectClip,
     setEditData: wrappedSetEditData,

@@ -13,6 +13,7 @@ export interface Segment {
   sourceStart: number;
   sourceEnd: number;
   duration?: number; // Actual duration of the source video (for validation)
+  thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
 // Individual clip within a layer (references a segment)

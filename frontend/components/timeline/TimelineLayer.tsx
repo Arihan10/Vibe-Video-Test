@@ -47,6 +47,7 @@ export default function TimelineLayer({
         {layer.clips.map((clip) => {
           const segment = getSegment(clip.segmentId);
           const segmentDuration = segment ? segment.sourceEnd - segment.sourceStart : undefined;
+          const thumbnails = segment?.thumbnails;
 
           return (
             <TimelineClip
@@ -62,6 +63,7 @@ export default function TimelineLayer({
               }
               otherClips={layer.clips}
               segmentDuration={segmentDuration}
+              thumbnails={thumbnails}
             />
           );
         })}
