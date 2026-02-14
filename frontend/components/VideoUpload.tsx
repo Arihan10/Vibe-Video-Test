@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcripts";
 
 interface UploadedFile {
   id: string;
   file: File;
   preview: string;
-  status: "pending" | "uploading" | "success" | "error";
+  status: "pending" | "uploading" | "transcribing" | "success" | "error";
   url?: string;
   duration?: number;
+  transcript?: TranscriptData;
+  transcriptProgress?: string;
 }
 
 interface VideoUploadProps {
@@ -18,6 +21,7 @@ interface VideoUploadProps {
   isOpen?: boolean;
   onClose?: () => void;
   onVideoUploaded?: (file: File, duration: number, videoUrl: string) => void;
+  onTranscriptReady?: (videoId: string, transcript: TranscriptData) => void;
 }
 
 export default function VideoUpload({
@@ -27,11 +31,34 @@ export default function VideoUpload({
   isOpen = true,
   onClose,
   onVideoUploaded,
+  onTranscriptReady,
 }: VideoUploadProps) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageSize, setStorageSize] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load stored videos from localStorage on mount
+  useEffect(() => {
+    const storedVideos = transcriptStorage.getAll();
+    const loadedFiles: UploadedFile[] = storedVideos.map((video) => ({
+      id: video.id,
+      file: new File([], video.fileName), // Placeholder file object
+      preview: video.preview,
+      status: video.transcript ? "success" : "pending",
+      url: video.videoUrl,
+      duration: video.duration,
+      transcript: video.transcript,
+    }));
+    setFiles(loadedFiles);
+    setStorageSize(transcriptStorage.getStorageSize());
+  }, []);
+
+  // Update storage size whenever files change
+  useEffect(() => {
+    setStorageSize(transcriptStorage.getStorageSize());
+  }, [files]);
 
   const validateFile = (file: File): string | null => {
     // Check if file is a video
@@ -126,6 +153,15 @@ export default function VideoUpload({
             url: videoUrl,
           });
 
+          // Save to localStorage
+          transcriptStorage.save({
+            id,
+            fileName: file.name,
+            duration,
+            videoUrl,
+            preview,
+          });
+
           // Call the callback with the video information
           if (onVideoUploaded && duration) {
             onVideoUploaded(file, duration, videoUrl);
@@ -137,12 +173,83 @@ export default function VideoUpload({
 
       if (newFiles.length > 0) {
         setFiles((prev) => [...prev, ...newFiles]);
-        // Auto-upload new files
-        newFiles.forEach((uploadFile) => uploadFileToEndpoint(uploadFile));
+        // Auto-upload new files (transcription happens after upload)
+        newFiles.forEach((uploadFile) => {
+          uploadFileToEndpoint(uploadFile);
+        });
       }
     },
     [files.length, maxFiles, maxSizeMB]
   );
+
+  const transcribeVideo = async (uploadFile: UploadedFile) => {
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === uploadFile.id
+          ? { ...f, status: "transcribing", transcriptProgress: "Uploading to AssemblyAI..." }
+          : f
+      )
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile.file);
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? { ...f, transcriptProgress: "Transcribing audio..." }
+            : f
+        )
+      );
+
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Transcription failed: ${response.statusText}`);
+      }
+
+      const transcriptData: TranscriptData = await response.json();
+
+      // Save transcript to localStorage
+      transcriptStorage.updateTranscript(uploadFile.id, transcriptData);
+
+      // Call the callback with transcript data
+      if (onTranscriptReady) {
+        onTranscriptReady(uploadFile.id, transcriptData);
+      }
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                status: "success",
+                transcript: transcriptData,
+                transcriptProgress: undefined,
+              }
+            : f
+        )
+      );
+    } catch (error) {
+      console.error("Transcription error:", error);
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                status: "error",
+                transcriptProgress: undefined,
+              }
+            : f
+        )
+      );
+      setError(`Failed to transcribe ${uploadFile.file.name}`);
+    }
+  };
 
   const uploadFileToEndpoint = async (uploadFile: UploadedFile) => {
     setFiles((prev) =>
@@ -165,7 +272,7 @@ export default function VideoUpload({
       }
 
       const data = await response.json();
-      
+
       setFiles((prev) =>
         prev.map((f) =>
           f.id === uploadFile.id
@@ -173,6 +280,9 @@ export default function VideoUpload({
             : f
         )
       );
+
+      // Start transcription after successful upload
+      transcribeVideo(uploadFile);
     } catch (error) {
       setFiles((prev) =>
         prev.map((f) =>
@@ -223,6 +333,8 @@ export default function VideoUpload({
   };
 
   const handleRemoveFile = (id: string) => {
+    // Delete from localStorage
+    transcriptStorage.delete(id);
     setFiles((prev) => prev.filter((f) => f.id !== id));
   };
 
@@ -234,6 +346,19 @@ export default function VideoUpload({
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const formatStorageSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const handleClearAll = () => {
+    if (confirm("Clear all stored videos and transcripts?")) {
+      transcriptStorage.clear();
+      setFiles([]);
+    }
   };
 
   if (!isOpen) return null;
@@ -250,28 +375,44 @@ export default function VideoUpload({
       <div className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#2a2a2a]">
-          <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
-              aria-label="Close"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+          <div className="flex items-center gap-4">
+            <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
+            <div className="text-xs text-gray-400">
+              Storage: {formatStorageSize(storageSize)}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {files.length > 0 && (
+              <button
+                onClick={handleClearAll}
+                className="text-xs text-gray-400 hover:text-red-400 transition-colors px-3 py-1 rounded hover:bg-[#2a2a2a]"
+                title="Clear all videos"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          )}
+                Clear All
+              </button>
+            )}
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
+                aria-label="Close"
+              >
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -370,7 +511,19 @@ export default function VideoUpload({
                     <div className="text-white text-sm">Uploading...</div>
                   </div>
                 )}
-                
+
+                {uploadFile.status === "transcribing" && (
+                  <div className="absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center p-2">
+                    <div className="text-white text-sm mb-2 text-center">
+                      {uploadFile.transcriptProgress || "Transcribing..."}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
+                      <div className="h-full bg-blue-500 animate-pulse" style={{ width: "100%" }} />
+                    </div>
+                  </div>
+                )}
+
                 {uploadFile.status === "error" && (
                   <div className="absolute inset-0 bg-red-500 bg-opacity-75 flex items-center justify-center">
                     <div className="text-white text-sm text-center px-2">Error</div>
@@ -416,9 +569,18 @@ export default function VideoUpload({
                   </svg>
                 </button>
 
-                {/* File Name */}
-                <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm text-white text-xs p-2 truncate">
-                  {uploadFile.file.name}
+                {/* File Name and Transcript */}
+                <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm text-white text-xs">
+                  <div className="p-2 border-b border-gray-600 truncate font-medium">
+                    {uploadFile.file.name}
+                  </div>
+                  {uploadFile.transcript && (
+                    <div className="p-2 max-h-16 overflow-hidden text-gray-300 leading-tight">
+                      <div className="line-clamp-3">
+                        {uploadFile.transcript.text}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

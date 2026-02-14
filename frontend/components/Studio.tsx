@@ -9,6 +9,7 @@ import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
+import { transcriptStorage, type TranscriptData } from '@/lib/storage/transcripts';
 import type { Transcript, TranscriptWord } from '@/lib/types';
 
 function StudioContent() {
@@ -65,39 +66,6 @@ function StudioContent() {
   };
 
   const handleVideoUploaded = async (_file: File, duration: number, videoUrl: string) => {
-    // Convert the AssemblyAI format to our app's format
-    const convertTranscript = async (): Promise<Transcript> => {
-      try {
-        const response = await fetch('/example.json');
-        const data = await response.json();
-
-        // Convert words from AssemblyAI format (milliseconds) to our format (seconds)
-        interface AssemblyAIWord {
-          text: string;
-          start: number;
-          end: number;
-          confidence?: number;
-          speaker?: string;
-        }
-
-        const words: TranscriptWord[] = data.words.map((word: AssemblyAIWord, index: number) => ({
-          id: `w${index + 1}`,
-          text: word.text,
-          start: word.start / 1000, // Convert milliseconds to seconds
-          end: word.end / 1000,     // Convert milliseconds to seconds
-        }));
-
-        return { words };
-      } catch (error) {
-        console.error('Failed to load transcript:', error);
-        return { words: [] };
-      }
-    };
-
-    // Load and set the transcript
-    const transcript = await convertTranscript();
-    setTranscript(transcript);
-
     // Create a new edit data with the uploaded video using segment-based architecture
     const segmentId = 'segment_uploaded_1';
     const newEditData = {
@@ -131,6 +99,21 @@ function StudioContent() {
     setEditData(newEditData);
     setDuration(duration);
     setIsUploadModalOpen(false);
+  };
+
+  const handleTranscriptReady = (videoId: string, transcriptData: TranscriptData) => {
+    // Convert the AssemblyAI format to our app's format
+    const words: TranscriptWord[] = transcriptData.words.map((word, index) => ({
+      id: `w${index + 1}`,
+      text: word.text,
+      start: word.start, // Already in seconds from our API
+      end: word.end,     // Already in seconds from our API
+    }));
+
+    const transcript: Transcript = { words };
+    setTranscript(transcript);
+
+    console.log(`Transcript ready for video ${videoId}:`, transcript);
   };
 
   // Sync duration from editData to player
@@ -181,6 +164,7 @@ function StudioContent() {
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
         onVideoUploaded={handleVideoUploaded}
+        onTranscriptReady={handleTranscriptReady}
       />
     </div>
   );
