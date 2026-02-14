@@ -71,10 +71,13 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     // Change video source if needed
     const currentSrc = video.src;
-    const targetSrc = window.location.origin + activeClip.src;
+    // Handle blob URLs and relative paths correctly
+    const targetSrc = activeClip.src.startsWith('blob:') || activeClip.src.startsWith('http')
+      ? activeClip.src
+      : window.location.origin + activeClip.src;
 
     if (currentSrc !== targetSrc && activeClip.src !== '/placeholder-video.mp4') {
-      video.src = activeClip.src;
+      video.src = targetSrc;
       await new Promise<void>((resolve) => {
         video.onloadeddata = () => resolve();
       });
@@ -123,6 +126,31 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [renderSurface, width, height, seek, renderFrame]);
 
+  // Initialize video source on mount or when clip changes
+  useEffect(() => {
+    const activeClip = getActiveClip(0); // Get clip at time 0
+    const video = videoRef.current;
+
+    if (activeClip && video && !video.src) {
+      const videoSrc = activeClip.src.startsWith('blob:') || activeClip.src.startsWith('http')
+        ? activeClip.src
+        : window.location.origin + activeClip.src;
+
+      video.src = videoSrc;
+      video.load();
+
+      // Add error handler
+      video.onerror = () => {
+        console.error('Video failed to load:', video.error);
+      };
+
+      // Log when video is ready
+      video.onloadeddata = () => {
+        console.log('Video loaded successfully:', videoSrc);
+      };
+    }
+  }, [getActiveClip]);
+
   // Update video source when active clip changes
   useEffect(() => {
     const activeClip = getActiveClip(currentTime);
@@ -131,10 +159,13 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     if (activeClip && video) {
       const sourceTime = activeClip.sourceStart + (currentTime - activeClip.timelineStart);
       const currentSrc = video.src;
-      const targetSrc = window.location.origin + activeClip.src;
+      // Handle blob URLs and relative paths correctly
+      const targetSrc = activeClip.src.startsWith('blob:') || activeClip.src.startsWith('http')
+        ? activeClip.src
+        : window.location.origin + activeClip.src;
 
       if (currentSrc !== targetSrc && activeClip.src !== '/placeholder-video.mp4') {
-        video.src = activeClip.src;
+        video.src = targetSrc;
         video.load();
         video.onloadeddata = () => {
           video.currentTime = sourceTime;
@@ -191,7 +222,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       />
       <video
         ref={videoRef}
-        className="hidden"
+        style={{ position: 'absolute', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
         playsInline
         muted
         preload="auto"
