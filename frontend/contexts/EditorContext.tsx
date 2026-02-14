@@ -11,8 +11,10 @@ interface EditorState {
   selectedLayerId: string | null;
   transcript: Transcript;
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
+  renameClip: (layerId: string, oldId: string, newId: string) => void;
   getActiveClip: (time: number) => Clip | null;
   getSegment: (segmentId: string) => Segment | undefined;
+  updateSegment: (segmentId: string, props: Partial<Segment>) => void;
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
   setEditData: (data: EditData) => void;
@@ -98,6 +100,27 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const renameClip = useCallback((layerId: string, oldId: string, newId: string) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId) return layer;
+        return {
+          ...layer,
+          clips: layer.clips.map((clip) => {
+            if (clip.id !== oldId) return clip;
+            return { ...clip, id: newId };
+          }),
+        };
+      }),
+    }));
+
+    // Update selected clip if it was the renamed one
+    if (selectedClipId === oldId && selectedLayerId === layerId) {
+      setSelectedClipId(newId);
+    }
+  }, [selectedClipId, selectedLayerId]);
+
   const getActiveClip = useCallback((time: number): Clip | null => {
     const sortedLayers = [...editData.layers].sort((a, b) => b.zIndex - a.zIndex);
     for (const layer of sortedLayers) {
@@ -117,6 +140,16 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const getSegment = useCallback((segmentId: string): Segment | undefined => {
     return editData.segments?.find(seg => seg.id === segmentId);
   }, [editData.segments]);
+
+  const updateSegment = useCallback((segmentId: string, props: Partial<Segment>) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      segments: prevData.segments?.map((segment) => {
+        if (segment.id !== segmentId) return segment;
+        return { ...segment, ...props };
+      }),
+    }));
+  }, []);
 
   const validateSegment = useCallback((segment: Segment): { valid: boolean; message?: string } => {
     // Check basic validity
@@ -151,8 +184,10 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     selectedLayerId,
     transcript,
     updateClip,
+    renameClip,
     getActiveClip,
     getSegment,
+    updateSegment,
     validateSegment,
     selectClip,
     setEditData: wrappedSetEditData,

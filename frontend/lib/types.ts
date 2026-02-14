@@ -13,6 +13,7 @@ export interface Segment {
   sourceStart: number;
   sourceEnd: number;
   duration?: number; // Actual duration of the source video (for validation)
+  thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
 // Individual clip within a layer (references a segment)
@@ -21,6 +22,8 @@ export interface Clip {
   segmentId: string;
   timelineStart: number;
   timelineEnd: number;
+  trimStart?: number; // Offset from segment's sourceStart (default 0)
+  trimEnd?: number;   // Offset from segment's sourceStart (default segment duration)
   transform: Transform;
   opacity?: number;
 

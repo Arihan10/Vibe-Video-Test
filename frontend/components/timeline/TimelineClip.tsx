@@ -9,15 +9,25 @@ interface TimelineClipProps {
   isActive: boolean;
   onClick: () => void;
   onDrag: (newStart: number, newEnd: number) => void;
+  onRename: (newId: string) => void;
+  onResize?: (newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => void;
   otherClips: Clip[]; // Other clips in the same layer for collision detection
+  segmentDuration?: number; // Duration of the source segment for resize constraints
+  thumbnails?: string[]; // Thumbnail preview images
 }
 
-export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, otherClips }: TimelineClipProps) {
+export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, onRename, onResize, otherClips, segmentDuration, thumbnails }: TimelineClipProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState<'left' | 'right' | null>(null);
   const [hasCollision, setHasCollision] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(clip.id);
   const left = (clip.timelineStart / duration) * 100;
   const width = ((clip.timelineEnd - clip.timelineStart) / duration) * 100;
   const clipDuration = clip.timelineEnd - clip.timelineStart;
+
+  // Calculate thumbnail display
+  const trimStart = clip.trimStart ?? 0;
 
   const checkCollision = (newStart: number, newEnd: number): boolean => {
     // Check if the new position overlaps with any other clip in the same layer
@@ -98,8 +108,107 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
     return { start: clampedStart, end: clampedEnd };
   };
 
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsEditing(true);
+    setEditValue(clip.id);
+  };
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEditValue(e.target.value);
+  };
+
+  const handleNameBlur = () => {
+    finishEditing();
+  };
+
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      finishEditing();
+    } else if (e.key === 'Escape') {
+      setIsEditing(false);
+      setEditValue(clip.id);
+    }
+  };
+
+  const finishEditing = () => {
+    const trimmedValue = editValue.trim();
+    if (trimmedValue && trimmedValue !== clip.id) {
+      onRename(trimmedValue);
+    }
+    setIsEditing(false);
+  };
+
+  const handleResizeMouseDown = (e: React.MouseEvent, edge: 'left' | 'right') => {
+    if (e.button !== 0) return; // Only left click
+    e.stopPropagation();
+    onClick();
+    setIsResizing(edge);
+
+    if (!onResize || segmentDuration === undefined) {
+      console.warn('Resize not available: missing onResize handler or segment duration');
+      return;
+    }
+
+    const timelineElement = e.currentTarget.parentElement?.parentElement;
+    if (!timelineElement) return;
+
+    const currentTrimStart = clip.trimStart ?? 0;
+    const currentTrimEnd = clip.trimEnd ?? segmentDuration;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      if (!timelineElement) return;
+      const rect = timelineElement.getBoundingClientRect();
+      const deltaX = moveEvent.clientX - e.clientX;
+      const deltaTime = (deltaX / rect.width) * duration;
+
+      if (edge === 'left') {
+        // Resizing from left: changes timelineStart and trimStart
+        const newTimelineStart = Math.max(0, clip.timelineStart + deltaTime);
+        const timelineDelta = newTimelineStart - clip.timelineStart;
+
+        // Calculate new trim start (can't go below 0, can't exceed trimEnd)
+        const newTrimStart = Math.max(0, Math.min(currentTrimEnd - 0.1, currentTrimStart + timelineDelta));
+
+        // Clamp timeline start so clip duration matches available source
+        const availableSourceDuration = currentTrimEnd - newTrimStart;
+        const clampedTimelineStart = clip.timelineEnd - availableSourceDuration;
+
+        if (onResize) {
+          onResize(clampedTimelineStart, clip.timelineEnd, newTrimStart, currentTrimEnd);
+        }
+      } else {
+        // Resizing from right: changes timelineEnd and trimEnd
+        const newTimelineEnd = clip.timelineEnd + deltaTime;
+        const timelineDelta = newTimelineEnd - clip.timelineEnd;
+
+        // Calculate new trim end (can't go below trimStart, can't exceed segment duration)
+        const newTrimEnd = Math.min(segmentDuration, Math.max(currentTrimStart + 0.1, currentTrimEnd + timelineDelta));
+
+        // Clamp timeline end so clip duration matches available source
+        const availableSourceDuration = newTrimEnd - currentTrimStart;
+        const clampedTimelineEnd = clip.timelineStart + availableSourceDuration;
+
+        if (onResize) {
+          onResize(clip.timelineStart, clampedTimelineEnd, currentTrimStart, newTrimEnd);
+        }
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(null);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  };
+
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return; // Only left click
+    if (isEditing) return; // Don't drag while editing
+    if (isResizing) return; // Don't drag while resizing
 
     e.stopPropagation();
     onClick();
@@ -140,23 +249,110 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
   return (
     <div
       onMouseDown={handleMouseDown}
-      className={`absolute h-full rounded cursor-move select-none ${
+      onDoubleClick={handleDoubleClick}
+      className={`absolute h-full rounded overflow-hidden ${isEditing ? 'cursor-text' : isResizing ? 'cursor-ew-resize' : 'cursor-move'} select-none ${
         isDragging && hasCollision
-          ? 'bg-yellow-600 border-2 border-yellow-400 opacity-80'
-          : isDragging
-          ? 'bg-blue-600 border-2 border-blue-300 opacity-80'
+          ? 'border-2 border-yellow-400 opacity-80'
+          : isDragging || isResizing
+          ? 'border-2 border-blue-300 opacity-80'
           : isActive
-          ? 'bg-blue-500 border-2 border-blue-400'
-          : 'bg-gradient-to-r from-[#4a9bb5] to-[#5ab3d1] border border-[#3a8ba5]'
+          ? 'border-2 border-blue-400'
+          : 'border border-[#3a8ba5]'
       }`}
       style={{
         left: `${left}%`,
         width: `${width}%`,
-        transition: 'background-color 150ms, opacity 150ms, border-color 150ms'
+        transition: 'opacity 150ms, border-color 150ms'
       }}
     >
-      <div className="px-2 py-1 text-xs text-white font-medium truncate pointer-events-none">
-        {clip.id}
+      {/* Thumbnail background */}
+      {thumbnails && thumbnails.length > 0 && (
+        <div className="absolute inset-0 flex">
+          {(() => {
+            const thumbnailGenerationInterval = 0.2; // Thumbnails generated every 0.2s
+            const thumbnailDisplayInterval = 1.0; // Display one thumbnail per second
+            const clipSourceDuration = clipDuration;
+
+            // Calculate which thumbnails to display
+            const startThumbnailIndex = Math.floor(trimStart / thumbnailGenerationInterval);
+
+            const thumbnailsToShow: string[] = [];
+
+            // Get thumbnails at display interval (every ~1 second)
+            for (let time = 0; time < clipSourceDuration; time += thumbnailDisplayInterval) {
+              const thumbnailIndex = startThumbnailIndex + Math.floor(time / thumbnailGenerationInterval);
+              if (thumbnailIndex < thumbnails.length) {
+                thumbnailsToShow.push(thumbnails[thumbnailIndex]);
+              }
+            }
+
+            // Calculate width percentage for each thumbnail to fill the clip evenly
+            const thumbnailWidthPercent = thumbnailsToShow.length > 0
+              ? 100 / thumbnailsToShow.length
+              : 100;
+
+            return thumbnailsToShow.map((thumb, idx) => (
+              <img
+                key={idx}
+                src={thumb}
+                alt=""
+                className="h-full object-cover"
+                style={{ width: `${thumbnailWidthPercent}%` }}
+              />
+            ));
+          })()}
+        </div>
+      )}
+
+      {/* Colored overlay */}
+      <div
+        className={`absolute inset-0 ${
+          isDragging && hasCollision
+            ? 'bg-yellow-600/80'
+            : isDragging || isResizing
+            ? 'bg-blue-600/60'
+            : isActive
+            ? 'bg-blue-500/40'
+            : 'bg-gradient-to-r from-[#4a9bb5]/60 to-[#5ab3d1]/60'
+        }`}
+        style={{ transition: 'background-color 150ms' }}
+      />
+      {/* Left resize handle */}
+      {onResize && segmentDuration !== undefined && (
+        <div
+          onMouseDown={(e) => handleResizeMouseDown(e, 'left')}
+          className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20 z-20"
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
+
+      {/* Right resize handle */}
+      {onResize && segmentDuration !== undefined && (
+        <div
+          onMouseDown={(e) => handleResizeMouseDown(e, 'right')}
+          className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20 z-20"
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
+
+      {/* Clip label */}
+      <div className="absolute inset-0 z-10 flex items-center">
+        {isEditing ? (
+          <input
+            type="text"
+            value={editValue}
+            onChange={handleNameChange}
+            onBlur={handleNameBlur}
+            onKeyDown={handleNameKeyDown}
+            className="w-full h-full px-2 py-1 text-xs text-white font-medium bg-black/30 border-none outline-none focus:ring-0"
+            autoFocus
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <div className="px-2 py-1 text-xs text-white font-medium truncate pointer-events-none drop-shadow-md">
+            {clip.id}
+          </div>
+        )}
       </div>
     </div>
   );

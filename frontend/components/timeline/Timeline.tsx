@@ -10,12 +10,13 @@ import Playhead from './Playhead';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
-  const { editData, selectedClipId, selectClip, updateClip, setEditData } = useEditor();
+  const { editData, selectedClipId, selectClip, updateClip, renameClip, setEditData } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
   const [timelineHeight, setTimelineHeight] = useState(240); // Default 240px
   const [isResizing, setIsResizing] = useState(false);
-  const [zoom, setZoom] = useState(1.0); // Default zoom level
+  const [zoom, setZoom] = useState(5.0); // Default zoom level (5.0 = 100% normalized)
   const [isDraggingDuration, setIsDraggingDuration] = useState(false);
 
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
@@ -60,6 +61,19 @@ export default function Timeline() {
     });
   };
 
+  const handleClipRename = (layerId: string, oldId: string, newId: string) => {
+    renameClip(layerId, oldId, newId);
+  };
+
+  const handleClipResize = (layerId: string, clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => {
+    updateClip(layerId, clipId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+      trimStart: newTrimStart,
+      trimEnd: newTrimEnd,
+    });
+  };
+
   const handleResizeStart = (e: React.MouseEvent) => {
     e.preventDefault();
     setIsResizing(true);
@@ -84,11 +98,11 @@ export default function Timeline() {
   };
 
   const handleZoomIn = () => {
-    setZoom(prev => Math.min(3.0, prev + 0.25));
+    setZoom(prev => Math.min(25.0, prev + 1.25)); // Max 500%
   };
 
   const handleZoomOut = () => {
-    setZoom(prev => Math.max(0.5, prev - 0.25));
+    setZoom(prev => Math.max(2.5, prev - 1.25)); // Min 50%
   };
 
   const handleDurationDragStart = (e: React.MouseEvent) => {
@@ -96,14 +110,13 @@ export default function Timeline() {
     e.stopPropagation();
     setIsDraggingDuration(true);
 
-    const timelineElement = timelineRef.current;
-    if (!timelineElement) return;
-
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!timelineElement) return;
-      const rect = timelineElement.getBoundingClientRect();
-      const x = moveEvent.clientX - rect.left - 96; // Subtract left margin
-      const percentage = Math.max(0, Math.min(1, x / (rect.width - 96)));
+      if (!rulerRef.current) return;
+
+      // Use the same calculation as TimeRuler for perfect accuracy
+      const rect = rulerRef.current.getBoundingClientRect();
+      const x = moveEvent.clientX - rect.left;
+      const percentage = Math.max(0, Math.min(1, x / rect.width));
       const newDuration = Math.max(1, percentage * virtualDuration);
 
       setEditData({
@@ -141,8 +154,8 @@ export default function Timeline() {
             scrollbarColor: '#4b5563 #111827'
           }}
         >
-          <div className="relative" ref={timelineRef} style={{ minWidth: `${200 * zoom}%` }}>
-            <TimeRuler duration={virtualDuration} onSeek={seek} />
+          <div className="relative" ref={timelineRef} style={{ minWidth: `${(virtualDuration * zoom / 450) * 100}%` }}>
+            <TimeRuler duration={virtualDuration} onSeek={seek} rulerRef={rulerRef} zoom={zoom} />
             <div className="relative">
               {editData.layers.map((layer) => (
                 <TimelineLayer
@@ -153,23 +166,37 @@ export default function Timeline() {
                   selectedClipId={selectedClipId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
+                  onClipRename={(oldId, newId) => handleClipRename(layer.id, oldId, newId)}
+                  onClipResize={(clipId, newStart, newEnd, newTrimStart, newTrimEnd) =>
+                    handleClipResize(layer.id, clipId, newStart, newEnd, newTrimStart, newTrimEnd)
+                  }
                 />
               ))}
-              {/* Project duration indicator */}
-              <div
-                onMouseDown={handleDurationDragStart}
-                className={`absolute top-0 bottom-0 border-r-2 cursor-ew-resize group ${
-                  isDraggingDuration
-                    ? 'border-purple-400 bg-purple-500/20'
-                    : 'border-purple-500/40 hover:border-purple-400 hover:bg-purple-500/10'
-                }`}
-                style={{ left: `${(duration / virtualDuration) * 100}%`, marginLeft: '96px', width: '8px', marginRight: '-4px' }}
-                title={`Project end: ${duration.toFixed(2)}s (drag to adjust)`}
-              >
-                <div className="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-3 h-8 bg-purple-500/60 rounded opacity-0 group-hover:opacity-100 transition-opacity" />
-              </div>
-              <div className="absolute top-0 bottom-0 left-24 right-0 pointer-events-none">
+              <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">
+                {/* Playhead */}
                 <Playhead position={playheadPosition} />
+                {/* Project duration indicator */}
+                <div
+                  onMouseDown={handleDurationDragStart}
+                  className={`absolute top-0 bottom-0 cursor-ew-resize group pointer-events-auto ${
+                    isDraggingDuration
+                      ? 'bg-purple-500/20'
+                      : 'hover:bg-purple-500/10'
+                  }`}
+                  style={{
+                    left: `${(duration / virtualDuration) * 100}%`,
+                    marginLeft: '-5px', // Center the 10px wide area on the line
+                    width: '10px',
+                  }}
+                  title={`Project end: ${duration.toFixed(2)}s (drag to adjust)`}
+                >
+                  <div
+                    className={`absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 ${
+                      isDraggingDuration ? 'bg-purple-400' : 'bg-purple-500/40 group-hover:bg-purple-400'
+                    }`}
+                  />
+                  <div className="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-3 h-8 bg-purple-500/60 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                </div>
               </div>
             </div>
           </div>

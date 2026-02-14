@@ -44,7 +44,7 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHe
               <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
             </svg>
           ) : (
-            <svg className="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z" />
             </svg>
           )}
@@ -68,7 +68,7 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHe
       <div className="flex items-center gap-2">
         <button
           onClick={onZoomOut}
-          disabled={zoom <= 0.5}
+          disabled={zoom <= 2.5}
           className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           title="Zoom out"
         >
@@ -76,10 +76,10 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHe
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </button>
-        <span className="text-xs text-gray-400 font-mono w-12 text-center">{(zoom * 100).toFixed(0)}%</span>
+        <span className="text-xs text-gray-400 font-mono w-12 text-center">{((zoom / 5.0) * 100).toFixed(0)}%</span>
         <button
           onClick={onZoomIn}
-          disabled={zoom >= 3.0}
+          disabled={zoom >= 25.0}
           className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           title="Zoom in"
         >
