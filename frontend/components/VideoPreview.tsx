@@ -362,28 +362,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         className="max-w-full max-h-full rounded"
         style={{ aspectRatio: '9/16' }}
       />
-
-      {/* Play/Pause overlay */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <button
-          onClick={handlePlayToggle}
-          className="pointer-events-auto w-16 h-16 rounded-full bg-blue-500/80 hover:bg-blue-500 transition-colors flex items-center justify-center"
-        >
-          {isPlaying ? (
-            <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-            </svg>
-          ) : (
-            <svg className="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          )}
-        </button>
-
-        <div className="absolute top-4 left-4 text-white text-sm font-medium pointer-events-none">
-          Video Preview
-        </div>
-      </div>
     </div>
   );
 });
