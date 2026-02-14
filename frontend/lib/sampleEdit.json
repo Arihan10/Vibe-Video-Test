@@ -1,5 +1,5 @@
 {
-  "duration": 100,
+  "duration": 30,
   "layers": [
     {
       "id": "Video",
@@ -7,59 +7,59 @@
       "clips": [
         {
           "id": "Intro",
-          "src": "/placeholder-video.mp4",
+          "src": "/test.mov",
           "sourceStart": 0,
-          "sourceEnd": 20,
+          "sourceEnd": 5,
           "timelineStart": 0,
-          "timelineEnd": 20,
+          "timelineEnd": 5,
           "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
           "opacity": 1.0
         },
         {
           "id": "Main Content",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 20,
-          "sourceEnd": 60,
-          "timelineStart": 20,
-          "timelineEnd": 60,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "src": "/test.mov",
+          "sourceStart": 5,
+          "sourceEnd": 15,
+          "timelineStart": 5,
+          "timelineEnd": 15,
+          "transform": { "x": 0, "y": 0, "scale": 1.2, "rotation": 0 },
           "opacity": 1.0
         },
         {
           "id": "Demo",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 60,
-          "sourceEnd": 80,
-          "timelineStart": 60,
-          "timelineEnd": 80,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
+          "src": "/test.mov",
+          "sourceStart": 15,
+          "sourceEnd": 25,
+          "timelineStart": 15,
+          "timelineEnd": 25,
+          "transform": { "x": 50, "y": 0, "scale": 0.9, "rotation": 0 },
+          "opacity": 0.9
         },
         {
           "id": "Conclusion",
-          "src": "/placeholder-video.mp4",
-          "sourceStart": 80,
-          "sourceEnd": 100,
-          "timelineStart": 80,
-          "timelineEnd": 100,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "src": "/test.mov",
+          "sourceStart": 0,
+          "sourceEnd": 5,
+          "timelineStart": 25,
+          "timelineEnd": 30,
+          "transform": { "x": -30, "y": 20, "scale": 1.1, "rotation": 5 },
           "opacity": 1.0
         }
       ]
     },
     {
-      "id": "Audio",
-      "zIndex": 0,
+      "id": "Overlay",
+      "zIndex": 2,
       "clips": [
         {
-          "id": "Background Music",
-          "src": "/placeholder-audio.mp3",
-          "sourceStart": 0,
-          "sourceEnd": 100,
-          "timelineStart": 0,
-          "timelineEnd": 100,
-          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
-          "opacity": 1.0
+          "id": "Overlay Clip",
+          "src": "/test.mov",
+          "sourceStart": 3,
+          "sourceEnd": 8,
+          "timelineStart": 10,
+          "timelineEnd": 15,
+          "transform": { "x": 100, "y": 100, "scale": 0.5, "rotation": -10 },
+          "opacity": 0.7
         }
       ]
     }
