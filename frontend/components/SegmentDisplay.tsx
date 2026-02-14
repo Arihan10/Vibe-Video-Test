@@ -25,6 +25,7 @@ const initialSegments: Segment[] = transcriptData.segments as Segment[];
 export default function SegmentDisplay() {
   const [segments, setSegments] = useState(initialSegments);
   const [selectedWord, setSelectedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [activeSegmentId, setActiveSegmentId] = useState<number | null>(null);
   const [isSwapMode, setIsSwapMode] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -57,6 +58,7 @@ export default function SegmentDisplay() {
         nextWordIndex = prevSegment.words.length - 1;
       } else {
         setSelectedWord(null);
+        setActiveSegmentId(null);
         setSegments(segments.map(seg =>
           seg.id === selectedWord.segmentId ? { ...seg, words: [], text: "" } : seg
         ));
@@ -69,19 +71,22 @@ export default function SegmentDisplay() {
       ));
 
       setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
+      setActiveSegmentId(nextSegmentId);
     }
   };
 
   const handleWordClick = (e: React.MouseEvent, segmentId: number, wordIndex: number) => {
     e.stopPropagation();
     setSelectedWord({ segmentId, wordIndex });
+    setActiveSegmentId(segmentId);
   };
 
-  const handleSegmentClick = () => {
+  const handleSegmentClick = (segmentId: number) => {
     setSelectedWord(null);
+    setActiveSegmentId(segmentId);
   };
 
-  const handleWordDragStart = (e: React.DragEvent, segmentId: number, wordIndex: number) => {
+  const handleWordDragStart = (_e: React.DragEvent, segmentId: number, wordIndex: number) => {
     setDraggedWord({ segmentId, wordIndex });
   };
 
@@ -130,6 +135,7 @@ export default function SegmentDisplay() {
 
     // Create new segments to replace the old ones
     const replacementSegments: Segment[] = [];
+    let movedWordSegmentId: number | null = null;
 
     // Process in order based on which comes first
     const sourceFirst = sourceSegIndex < targetSegIndex;
@@ -168,6 +174,7 @@ export default function SegmentDisplay() {
         });
       }
       // Moved word as its own segment
+      movedWordSegmentId = nextId;
       replacementSegments.push({
         ...sourceSegment,
         id: nextId++,
@@ -197,6 +204,7 @@ export default function SegmentDisplay() {
         });
       }
       // Moved word as its own segment
+      movedWordSegmentId = nextId;
       replacementSegments.push({
         ...sourceSegment,
         id: nextId++,
@@ -240,6 +248,13 @@ export default function SegmentDisplay() {
     }
 
     setSegments(newSegments);
+
+    // Select the moved word in its new segment
+    if (movedWordSegmentId !== null) {
+      setSelectedWord({ segmentId: movedWordSegmentId, wordIndex: 0 });
+      setActiveSegmentId(movedWordSegmentId);
+    }
+
     setDraggedWord(null);
     setDragOverWord(null);
   };
@@ -306,6 +321,7 @@ export default function SegmentDisplay() {
                 const isSelected = selectedWord?.segmentId === segment.id && selectedWord?.wordIndex === wordIndex;
                 const isHoveredWord = hoveredWord?.segmentId === segment.id && hoveredWord?.wordIndex === wordIndex;
                 const isHoveredSegment = hoveredSegmentId === segment.id;
+                const isActiveSegment = activeSegmentId === segment.id;
                 const isDraggedWord = draggedWord?.segmentId === segment.id && draggedWord?.wordIndex === wordIndex;
                 const isDropTarget = dragOverWord?.segmentId === segment.id && dragOverWord?.wordIndex === wordIndex;
 
@@ -329,7 +345,7 @@ export default function SegmentDisplay() {
                       }}
                       className={`
                         transition-all duration-150 cursor-pointer
-                        ${isHoveredSegment ? 'text-white' : 'text-gray-600'}
+                        ${isHoveredSegment || isActiveSegment ? 'text-white' : 'text-gray-600'}
                         ${isSelected || isHoveredWord ? 'underline decoration-2 underline-offset-4' : ''}
                         ${isDraggedWord ? 'opacity-50' : ''}
                         ${isDropTarget ? 'border-l-2 border-blue-500 pl-1' : ''}
@@ -352,52 +368,59 @@ export default function SegmentDisplay() {
   const renderSegmentsMode = () => {
     return (
       <div className="space-y-2">
-        {segments.map((segment, index) => (
-          <div
-            key={segment.id}
-            className={`
-              flex items-center gap-3 group transition-all duration-200
-              ${draggedIndex === index ? 'opacity-50' : 'opacity-100'}
-              ${dragOverIndex === index && draggedIndex !== index ? 'border-t-2 border-blue-500 pt-2' : ''}
-            `}
-            onDragOver={(e) => handleDragOver(e, index)}
-            onDragLeave={handleDragLeave}
-            onDrop={(e) => handleDrop(e, index)}
-          >
-            {/* Drag Handle */}
-            <div
-              draggable
-              onDragStart={() => handleDragStart(index)}
-              onDragEnd={handleDragEnd}
-              className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="text-gray-500"
-              >
-                <circle cx="7" cy="5" r="1.5" />
-                <circle cx="13" cy="5" r="1.5" />
-                <circle cx="7" cy="10" r="1.5" />
-                <circle cx="13" cy="10" r="1.5" />
-                <circle cx="7" cy="15" r="1.5" />
-                <circle cx="13" cy="15" r="1.5" />
-              </svg>
-            </div>
+        {segments.map((segment, index) => {
+          const isActiveSegment = activeSegmentId === segment.id;
 
-            {/* Text Content */}
+          return (
             <div
-              onClick={handleSegmentClick}
-              className="flex-1 cursor-pointer"
+              key={segment.id}
+              className={`
+                flex items-center gap-3 group transition-all duration-200
+                ${draggedIndex === index ? 'opacity-50' : 'opacity-100'}
+                ${dragOverIndex === index && draggedIndex !== index ? 'border-t-2 border-blue-500 pt-2' : ''}
+              `}
+              onDragOver={(e) => handleDragOver(e, index)}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => handleDrop(e, index)}
             >
-              <p className="text-xl font-semibold leading-tight transition-colors duration-200 text-gray-600 hover:text-white">
-                {segment.text || "[silence]"}
-              </p>
+              {/* Drag Handle */}
+              <div
+                draggable
+                onDragStart={() => handleDragStart(index)}
+                onDragEnd={handleDragEnd}
+                className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="text-gray-500"
+                >
+                  <circle cx="7" cy="5" r="1.5" />
+                  <circle cx="13" cy="5" r="1.5" />
+                  <circle cx="7" cy="10" r="1.5" />
+                  <circle cx="13" cy="10" r="1.5" />
+                  <circle cx="7" cy="15" r="1.5" />
+                  <circle cx="13" cy="15" r="1.5" />
+                </svg>
+              </div>
+
+              {/* Text Content */}
+              <div
+                onClick={() => handleSegmentClick(segment.id)}
+                className="flex-1 cursor-pointer"
+              >
+                <p className={`
+                  text-xl font-semibold leading-tight transition-colors duration-200
+                  ${isActiveSegment ? 'text-white' : 'text-gray-600 hover:text-white'}
+                `}>
+                  {segment.text || "[silence]"}
+                </p>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   };
