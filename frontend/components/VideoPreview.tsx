@@ -12,8 +12,10 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const videoPoolRef = useRef<Map<string, HTMLVideoElement>>(new Map());
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const renderFrameAnimationRef = useRef<number | null>(null);
+  const activeClipRef = useRef<ReturnType<typeof getActiveClip>>(null);
+  const lastSyncTimeRef = useRef<number>(0);
 
-  const { currentTime, isPlaying, play, pause, renderSurface } = usePlayer();
+  const { currentTime, isPlaying, play, pause, renderSurface, setCurrentTime } = usePlayer();
   const { getActiveClip, editData } = useEditor();
 
   const width = 540;
@@ -195,10 +197,13 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [renderSurface, width, height, seek, renderFrame]);
 
-  // Sync video playback with player state and current time
+  // Handle clip changes and seeking
   useEffect(() => {
     const activeClip = getActiveClip(currentTime);
-    if (!activeClip) return;
+    if (!activeClip) {
+      activeClipRef.current = null;
+      return;
+    }
 
     const video = getVideoForClip(activeClip);
     if (!video) return;
@@ -206,25 +211,70 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const clipProgress = currentTime - activeClip.timelineStart;
     const sourceTime = activeClip.sourceStart + clipProgress;
 
-    // Sync video time
-    if (Math.abs(video.currentTime - sourceTime) > 0.1) {
+    // Check if clip changed
+    const clipChanged = activeClipRef.current?.id !== activeClip.id;
+
+    // Check if user seeked (large time jump)
+    const timeSinceLastSync = Math.abs(currentTime - lastSyncTimeRef.current);
+    const userSeeked = timeSinceLastSync > 1.0;
+
+    if (clipChanged) {
+      activeClipRef.current = activeClip;
+      lastSyncTimeRef.current = currentTime;
       video.currentTime = sourceTime;
+      console.log('Clip changed to:', activeClip.id, 'seeking to:', sourceTime);
+    } else if (userSeeked) {
+      lastSyncTimeRef.current = currentTime;
+      video.currentTime = sourceTime;
+      console.log('User seeked to:', currentTime, 'video time:', sourceTime);
     }
+  }, [currentTime, getActiveClip, getVideoForClip]);
 
-    // Sync play/pause state
+  // Handle play/pause and video sync
+  useEffect(() => {
+    const activeClip = getActiveClip(currentTime);
+    if (!activeClip) return;
+
+    const video = getVideoForClip(activeClip);
+    if (!video) return;
+
     if (isPlaying) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-
-    // Pause all other videos
-    videoPoolRef.current.forEach((v) => {
-      if (v !== video && !v.paused) {
-        v.pause();
+      // Start playing
+      if (video.paused) {
+        video.play().catch(() => {});
       }
-    });
-  }, [currentTime, isPlaying, getActiveClip, getVideoForClip]);
+
+      // Pause all other videos
+      videoPoolRef.current.forEach((v) => {
+        if (v !== video && !v.paused) {
+          v.pause();
+        }
+      });
+
+      // Sync player time FROM video during playback
+      const handleTimeUpdate = () => {
+        const currentClip = getActiveClip(currentTime);
+        if (currentClip?.id === activeClip.id) {
+          const videoTime = video.currentTime;
+          const timelineTime = activeClip.timelineStart + (videoTime - activeClip.sourceStart);
+
+          // Keep track of last sync to avoid circular updates
+          lastSyncTimeRef.current = timelineTime;
+          setCurrentTime(timelineTime);
+        }
+      };
+
+      video.addEventListener('timeupdate', handleTimeUpdate);
+      return () => {
+        video.removeEventListener('timeupdate', handleTimeUpdate);
+      };
+    } else {
+      // Pause video
+      if (!video.paused) {
+        video.pause();
+      }
+    }
+  }, [isPlaying, currentTime, getActiveClip, getVideoForClip, setCurrentTime]);
 
   // Continuous frame rendering loop
   useEffect(() => {
