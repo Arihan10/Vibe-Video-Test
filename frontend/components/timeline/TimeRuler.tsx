@@ -5,6 +5,7 @@ import React, { useRef } from 'react';
 interface TimeRulerProps {
   duration: number;
   onSeek: (time: number) => void;
+  rulerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 function formatTime(seconds: number): string {
@@ -13,8 +14,9 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-export default function TimeRuler({ duration, onSeek }: TimeRulerProps) {
-  const rulerRef = useRef<HTMLDivElement>(null);
+export default function TimeRuler({ duration, onSeek, rulerRef: externalRulerRef }: TimeRulerProps) {
+  const internalRulerRef = useRef<HTMLDivElement | null>(null);
+  const rulerRef = externalRulerRef || internalRulerRef;
   const markers: number[] = [];
 
   // Create markers every 10 seconds
