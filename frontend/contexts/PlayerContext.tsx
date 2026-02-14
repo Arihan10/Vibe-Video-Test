@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import type { Clip } from '@/lib/types';
-import type { RenderSurface } from '@/lib/export-contract';
+import type { RenderSurface } from '@/lib/export';
 
 interface PlayerState {
   isPlaying: boolean;
@@ -27,8 +27,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [currentClip, setCurrentClip] = useState<Clip | null>(null);
 
   const animationFrameRef = useRef<number | undefined>(undefined);
-  const lastTimeRef = useRef<number>(Date.now());
+  const lastTimeRef = useRef<number>(0);
   const renderSurface = useRef<RenderSurface | null>(null);
+
+  // Initialize lastTimeRef on mount
+  useEffect(() => {
+    lastTimeRef.current = Date.now();
+  }, []);
 
   const playbackLoop = useCallback(() => {
     const now = Date.now();
@@ -43,16 +48,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       return newTime;
     });
-
-    if (isPlaying) {
-      animationFrameRef.current = requestAnimationFrame(playbackLoop);
-    }
-  }, [isPlaying, duration]);
+  }, [duration]);
 
   useEffect(() => {
     if (isPlaying) {
       lastTimeRef.current = Date.now();
-      animationFrameRef.current = requestAnimationFrame(playbackLoop);
+
+      const animate = () => {
+        playbackLoop();
+        animationFrameRef.current = requestAnimationFrame(animate);
+      };
+
+      animationFrameRef.current = requestAnimationFrame(animate);
     } else {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);

@@ -3,12 +3,11 @@
 import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
-import type { RenderSurface } from '@/lib/export-contract';
-import type { Clip } from '@/lib/types';
+import type { RenderSurface } from '@/lib/export';
 import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
 
-const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
+const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);

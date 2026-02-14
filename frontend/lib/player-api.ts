@@ -30,7 +30,8 @@
  * ```
  */
 
-import type { RenderSurface } from './export-contract';
+import type { RenderSurface } from '@/lib/export';
+import { exportVideo as exportVideoInternal } from '@/lib/export';
 
 let globalRenderSurface: RenderSurface | null = null;
 
@@ -136,4 +137,45 @@ export async function exportFrame(time: number, format: string = 'image/png'): P
 
   // Return the frame as data URL
   return api.canvas.toDataURL(format);
+}
+
+/**
+ * Export the current video as MP4 using FFmpeg WASM
+ *
+ * @param fps - Frames per second for the output video (default: 30)
+ * @param duration - Duration of the video in seconds
+ * @param onProgress - Optional callback for progress updates (0-1)
+ * @param signal - Optional AbortSignal for cancellation
+ * @returns Promise that resolves to the video Blob
+ *
+ * @example
+ * ```typescript
+ * import { exportVideo } from '@/lib/player-api';
+ *
+ * // Export a 10-second video at 30fps
+ * const videoBlob = await exportVideo(30, 10, (progress) => {
+ *   console.log(`Export progress: ${Math.round(progress * 100)}%`);
+ * });
+ *
+ * // Download the video
+ * const url = URL.createObjectURL(videoBlob);
+ * const a = document.createElement('a');
+ * a.href = url;
+ * a.download = 'video.mp4';
+ * a.click();
+ * URL.revokeObjectURL(url);
+ * ```
+ */
+export async function exportVideo(
+  fps: number = 30,
+  duration: number,
+  onProgress?: (progress: number) => void,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const api = getPlayerAPI();
+  if (!api) {
+    throw new Error('Player API not available. Make sure the video player is initialized.');
+  }
+
+  return exportVideoInternal(api, fps, duration, onProgress, signal);
 }
