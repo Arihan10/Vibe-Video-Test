@@ -16,7 +16,7 @@ export default function Timeline() {
   const rulerRef = useRef<HTMLDivElement>(null);
   const [timelineHeight, setTimelineHeight] = useState(240); // Default 240px
   const [isResizing, setIsResizing] = useState(false);
-  const [zoom, setZoom] = useState(1.0); // Default zoom level
+  const [zoom, setZoom] = useState(5.0); // Default zoom level (5.0 = 100% normalized)
   const [isDraggingDuration, setIsDraggingDuration] = useState(false);
 
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
@@ -98,11 +98,11 @@ export default function Timeline() {
   };
 
   const handleZoomIn = () => {
-    setZoom(prev => Math.min(3.0, prev + 0.25));
+    setZoom(prev => Math.min(25.0, prev + 1.25)); // Max 500%
   };
 
   const handleZoomOut = () => {
-    setZoom(prev => Math.max(0.5, prev - 0.25));
+    setZoom(prev => Math.max(2.5, prev - 1.25)); // Min 50%
   };
 
   const handleDurationDragStart = (e: React.MouseEvent) => {
@@ -154,8 +154,8 @@ export default function Timeline() {
             scrollbarColor: '#4b5563 #111827'
           }}
         >
-          <div className="relative" ref={timelineRef} style={{ minWidth: `${200 * zoom}%` }}>
-            <TimeRuler duration={virtualDuration} onSeek={seek} rulerRef={rulerRef} />
+          <div className="relative" ref={timelineRef} style={{ minWidth: `${(virtualDuration * zoom / 450) * 100}%` }}>
+            <TimeRuler duration={virtualDuration} onSeek={seek} rulerRef={rulerRef} zoom={zoom} />
             <div className="relative">
               {editData.layers.map((layer) => (
                 <TimelineLayer
