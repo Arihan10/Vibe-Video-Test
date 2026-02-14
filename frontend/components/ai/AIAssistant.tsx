@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import ChatMessage from './ChatMessage';
 import type { ChatMessage as ChatMessageType } from '@/lib/types';
 

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { Layer } from '@/lib/types';
 import TimelineClip from './TimelineClip';
 

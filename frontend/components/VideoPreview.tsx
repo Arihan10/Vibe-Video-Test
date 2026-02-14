@@ -4,7 +4,6 @@ import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export-contract';
-import type { Clip } from '@/lib/types';
 
 const VideoPreview = forwardRef<RenderSurface>((props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);

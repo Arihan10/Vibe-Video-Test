@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 
 function formatTime(seconds: number): string {

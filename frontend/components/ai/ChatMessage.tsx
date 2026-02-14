@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { ChatMessage as ChatMessageType } from '@/lib/types';
 
 interface ChatMessageProps {

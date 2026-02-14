@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
 import { EditorProvider, useEditor } from '@/contexts/EditorContext';
 import { TranscriptProvider } from '@/contexts/TranscriptContext';
