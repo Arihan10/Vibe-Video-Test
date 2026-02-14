@@ -10,7 +10,17 @@ import Playhead from './Playhead';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
-  const { editData, selectedClipId, selectClip, updateClip, renameClip, setEditData } = useEditor();
+  const {
+    editData,
+    selectedClipId,
+    selectedEffectId,
+    selectClip,
+    selectEffect,
+    updateClip,
+    renameClip,
+    updateEffect,
+    setEditData,
+  } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -22,7 +32,10 @@ export default function Timeline() {
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
   const maxClipEnd = Math.max(
     duration,
-    ...editData.layers.flatMap(layer => layer.clips.map(clip => clip.timelineEnd)),
+    ...editData.layers.flatMap(layer => [
+      ...(layer.clips?.map(clip => clip.timelineEnd) || []),
+      ...(layer.effects?.map(effect => effect.timelineEnd) || []),
+    ]),
     60 // Minimum 60 seconds
   );
   const virtualDuration = Math.max(maxClipEnd + 60, 300); // Always show at least 60s extra, min 300s total
@@ -71,6 +84,24 @@ export default function Timeline() {
       timelineEnd: newEnd,
       trimStart: newTrimStart,
       trimEnd: newTrimEnd,
+    });
+  };
+
+  const handleEffectClick = (layerId: string, effectId: string) => {
+    selectEffect(layerId, effectId);
+  };
+
+  const handleEffectDrag = (layerId: string, effectId: string, newStart: number, newEnd: number) => {
+    updateEffect(layerId, effectId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+    });
+  };
+
+  const handleEffectResize = (layerId: string, effectId: string, newStart: number, newEnd: number) => {
+    updateEffect(layerId, effectId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
     });
   };
 
@@ -162,14 +193,17 @@ export default function Timeline() {
                   key={layer.id}
                   layer={layer}
                   duration={virtualDuration}
-                  currentTime={currentTime}
                   selectedClipId={selectedClipId}
+                  selectedEffectId={selectedEffectId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
                   onClipRename={(oldId, newId) => handleClipRename(layer.id, oldId, newId)}
                   onClipResize={(clipId, newStart, newEnd, newTrimStart, newTrimEnd) =>
                     handleClipResize(layer.id, clipId, newStart, newEnd, newTrimStart, newTrimEnd)
                   }
+                  onEffectClick={(effectId) => handleEffectClick(layer.id, effectId)}
+                  onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
+                  onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">

@@ -8,6 +8,7 @@
   "layers": [
     {
       "id": "video-main",
+      "name": "Video",
       "type": "video",
       "zIndex": 0,
       "clips": [
@@ -57,6 +58,7 @@
     },
     {
       "id": "broll-layer",
+      "name": "B-Roll",
       "type": "video",
       "zIndex": 1,
       "clips": [
@@ -76,6 +78,13 @@
           "opacity": 1.0
         }
       ]
+    },
+    {
+      "id": "effects-1",
+      "name": "Effects 1",
+      "type": "effects",
+      "zIndex": 2,
+      "effects": []
     }
   ]
 }

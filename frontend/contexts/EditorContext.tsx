@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import type { EditData, Clip, Transcript, Segment } from '@/lib/types';
+import type { EditData, Clip, Transcript, Segment, Layer, Effect } from '@/lib/types';
 import sampleEditData from '@/lib/sampleEdit.json';
 import sampleTranscript from '@/lib/sampleTranscript.json';
 
@@ -9,6 +9,7 @@ interface EditorState {
   editData: EditData;
   selectedClipId: string | null;
   selectedLayerId: string | null;
+  selectedEffectId: string | null;
   transcript: Transcript;
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
   renameClip: (layerId: string, oldId: string, newId: string) => void;
@@ -17,6 +18,11 @@ interface EditorState {
   updateSegment: (segmentId: string, props: Partial<Segment>) => void;
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
+  selectEffect: (layerId: string | null, effectId: string | null) => void;
+  addLayer: (type: 'video' | 'effects') => void;
+  addEffect: (layerId: string, effect: Effect) => void;
+  updateEffect: (layerId: string, effectId: string, props: Partial<Effect>) => void;
+  deleteEffect: (layerId: string, effectId: string) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
 }
@@ -38,7 +44,7 @@ function migrateLegacyData(data: EditData): EditData {
 
   // Scan all clips and extract unique segments
   data.layers.forEach(layer => {
-    layer.clips.forEach(clip => {
+    layer.clips?.forEach(clip => {
       if (clip.src && clip.sourceStart !== undefined && clip.sourceEnd !== undefined) {
         const key = `${clip.src}:${clip.sourceStart}:${clip.sourceEnd}`;
 
@@ -82,13 +88,14 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   );
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [selectedEffectId, setSelectedEffectId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<Transcript>(sampleTranscript as Transcript);
 
   const updateClip = useCallback((layerId: string, clipId: string, props: Partial<Clip>) => {
     setEditData((prevData) => ({
       ...prevData,
       layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId) return layer;
+        if (layer.id !== layerId || !layer.clips) return layer;
         return {
           ...layer,
           clips: layer.clips.map((clip) => {
@@ -104,7 +111,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setEditData((prevData) => ({
       ...prevData,
       layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId) return layer;
+        if (layer.id !== layerId || !layer.clips) return layer;
         return {
           ...layer,
           clips: layer.clips.map((clip) => {
@@ -122,9 +129,11 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, [selectedClipId, selectedLayerId]);
 
   const getActiveClip = useCallback((time: number): Clip | null => {
-    const sortedLayers = [...editData.layers].sort((a, b) => b.zIndex - a.zIndex);
+    const sortedLayers = [...editData.layers]
+      .filter(l => l.type === 'video' && l.clips)
+      .sort((a, b) => b.zIndex - a.zIndex);
     for (const layer of sortedLayers) {
-      const activeClip = layer.clips.find(
+      const activeClip = layer.clips?.find(
         (clip) => time >= clip.timelineStart && time < clip.timelineEnd
       );
       if (activeClip) return activeClip;
@@ -135,6 +144,77 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const selectClip = useCallback((layerId: string | null, clipId: string | null) => {
     setSelectedLayerId(layerId);
     setSelectedClipId(clipId);
+    setSelectedEffectId(null);
+  }, []);
+
+  const selectEffect = useCallback((layerId: string | null, effectId: string | null) => {
+    setSelectedLayerId(layerId);
+    setSelectedEffectId(effectId);
+    setSelectedClipId(null);
+  }, []);
+
+  const addLayer = useCallback((type: 'video' | 'effects') => {
+    setEditData((prevData) => {
+      const maxZIndex = Math.max(...prevData.layers.map(l => l.zIndex), 0);
+      const layerCount = prevData.layers.filter(l => l.type === type).length;
+      const newLayer: Layer = {
+        id: `${type}_${layerCount + 1}`,
+        name: type === 'effects' ? `Effects ${layerCount + 1}` : `Video ${layerCount + 1}`,
+        type,
+        zIndex: maxZIndex + 1,
+        clips: type === 'video' ? [] : undefined,
+        effects: type === 'effects' ? [] : undefined,
+        locked: false,
+        visible: true,
+      };
+
+      return {
+        ...prevData,
+        layers: [...prevData.layers, newLayer],
+      };
+    });
+  }, []);
+
+  const addEffect = useCallback((layerId: string, effect: Effect) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId || layer.type !== 'effects') return layer;
+        return {
+          ...layer,
+          effects: [...(layer.effects || []), effect],
+        };
+      }),
+    }));
+  }, []);
+
+  const updateEffect = useCallback((layerId: string, effectId: string, props: Partial<Effect>) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId || layer.type !== 'effects') return layer;
+        return {
+          ...layer,
+          effects: layer.effects?.map((effect) => {
+            if (effect.id !== effectId) return effect;
+            return { ...effect, ...props };
+          }),
+        };
+      }),
+    }));
+  }, []);
+
+  const deleteEffect = useCallback((layerId: string, effectId: string) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId || layer.type !== 'effects') return layer;
+        return {
+          ...layer,
+          effects: layer.effects?.filter((effect) => effect.id !== effectId),
+        };
+      }),
+    }));
   }, []);
 
   const getSegment = useCallback((segmentId: string): Segment | undefined => {
@@ -182,6 +262,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     editData,
     selectedClipId,
     selectedLayerId,
+    selectedEffectId,
     transcript,
     updateClip,
     renameClip,
@@ -190,6 +271,11 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     updateSegment,
     validateSegment,
     selectClip,
+    selectEffect,
+    addLayer,
+    addEffect,
+    updateEffect,
+    deleteEffect,
     setEditData: wrappedSetEditData,
     setTranscript,
   };

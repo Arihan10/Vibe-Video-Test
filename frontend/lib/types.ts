@@ -33,11 +33,16 @@ export interface Clip {
   sourceEnd?: number;
 }
 
-// Layer containing multiple clips
+// Layer containing multiple clips or effects
 export interface Layer {
   id: string;
+  name: string;
+  type: 'video' | 'effects';
   zIndex: number;
-  clips: Clip[];
+  clips?: Clip[];
+  effects?: Effect[];
+  locked?: boolean;
+  visible?: boolean;
 }
 
 // Complete edit data structure
@@ -75,4 +80,73 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+}
+
+// Effects
+export type EffectType =
+  | 'caption'
+  | 'colorGrade'
+  | 'blur'
+  | 'glitch'
+  | 'zoom'
+  | 'volume';
+
+export interface Effect {
+  id: string;
+  type: EffectType;
+  timelineStart: number;
+  timelineEnd: number;
+  properties: EffectProperties;
+}
+
+export interface EffectProperties {
+  [key: string]: unknown;
+}
+
+// Caption effect properties
+export interface CaptionProperties extends EffectProperties {
+  text: string;
+  fontSize: number;
+  fontFamily: string;
+  fontWeight: number;
+  color: string;
+  backgroundColor?: string;
+  padding: number;
+  borderRadius: number;
+  position: { x: number; y: number }; // percentage (0-100)
+  alignment: 'left' | 'center' | 'right';
+  animation: {
+    in: 'none' | 'fade' | 'slideUp' | 'slideDown' | 'scale' | 'bounce';
+    out: 'none' | 'fade' | 'slideUp' | 'slideDown' | 'scale';
+    inDuration: number; // seconds
+    outDuration: number; // seconds
+  };
+  shadow?: {
+    enabled: boolean;
+    blur: number;
+    offsetX: number;
+    offsetY: number;
+    color: string;
+  };
+}
+
+// Color grading properties
+export interface ColorGradeProperties extends EffectProperties {
+  brightness: number; // -100 to 100
+  contrast: number; // -100 to 100
+  saturation: number; // -100 to 100
+}
+
+// Blur properties
+export interface BlurProperties extends EffectProperties {
+  strength: number; // 0 to 20
+}
+
+// Effect definition for registry
+export interface EffectDefinition {
+  type: EffectType;
+  name: string;
+  category: 'visual' | 'text' | 'audio';
+  icon: string;
+  defaultProperties: EffectProperties;
 }
