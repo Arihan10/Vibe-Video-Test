@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import transcriptData from "@/lib/mockTranscript.json";
+import { useState, useMemo } from "react";
+import transcriptData from "@/lib/mockTranscript2.json";
 
 type Word = {
   text: string;
@@ -20,9 +20,32 @@ type Segment = {
   bRollFor?: number;
 };
 
-const initialSegments: Segment[] = transcriptData.segments as Segment[];
+// Convert new transcript format (milliseconds) to internal format (seconds)
+const convertTranscript = (): Segment[] => {
+  return transcriptData.segments.map((segment, index) => {
+    // Find words that belong to this segment
+    const segmentWords = transcriptData.words.filter(
+      (word) => word.start >= segment.start && word.end <= segment.end
+    );
+
+    return {
+      id: index + 1,
+      type: "video" as const,
+      text: segment.text,
+      words: segmentWords.map((word) => ({
+        text: word.text,
+        start: word.start / 1000, // Convert ms to seconds
+        end: word.end / 1000,
+      })),
+      startTime: segment.start / 1000, // Convert ms to seconds
+      endTime: segment.end / 1000,
+      sourceVideo: "main.mp4",
+    };
+  });
+};
 
 export default function SegmentDisplay() {
+  const initialSegments = useMemo(() => convertTranscript(), []);
   const [segments, setSegments] = useState(initialSegments);
   const [selectedWord, setSelectedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
   const [activeSegmentId, setActiveSegmentId] = useState<number | null>(null);
