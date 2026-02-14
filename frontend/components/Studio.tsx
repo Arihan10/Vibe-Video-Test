@@ -39,7 +39,7 @@ export default function Studio() {
             </div>
 
             {/* Right: AI Assistant and Suggestions */}
-            <div className="w-72 flex flex-col h-100 gap-4 p-4 bg-[#0a0a0a]">
+            <div className="w-72 flex flex-col h-full gap-4 p-4 bg-[#0a0a0a]">
               <AIAssistant />
             </div>
           </div>

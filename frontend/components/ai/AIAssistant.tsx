@@ -17,7 +17,7 @@ export default function AIAssistant() {
   const [messages] = useState<ChatMessageType[]>(initialMessages);
 
   return (
-    <div className="bg-[#1a1a1a] rounded-lg border border-gray-800 flex flex-col">
+    <div className="bg-[#1a1a1a] rounded-lg border border-gray-800 flex flex-col flex-1">
       <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white flex items-center gap-2">
           <svg className="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
