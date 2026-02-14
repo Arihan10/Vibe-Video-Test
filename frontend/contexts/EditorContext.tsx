@@ -11,6 +11,7 @@ interface EditorState {
   selectedLayerId: string | null;
   transcript: Transcript;
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
+  renameClip: (layerId: string, oldId: string, newId: string) => void;
   getActiveClip: (time: number) => Clip | null;
   getSegment: (segmentId: string) => Segment | undefined;
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
@@ -98,6 +99,27 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const renameClip = useCallback((layerId: string, oldId: string, newId: string) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId) return layer;
+        return {
+          ...layer,
+          clips: layer.clips.map((clip) => {
+            if (clip.id !== oldId) return clip;
+            return { ...clip, id: newId };
+          }),
+        };
+      }),
+    }));
+
+    // Update selected clip if it was the renamed one
+    if (selectedClipId === oldId && selectedLayerId === layerId) {
+      setSelectedClipId(newId);
+    }
+  }, [selectedClipId, selectedLayerId]);
+
   const getActiveClip = useCallback((time: number): Clip | null => {
     const sortedLayers = [...editData.layers].sort((a, b) => b.zIndex - a.zIndex);
     for (const layer of sortedLayers) {
@@ -151,6 +173,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     selectedLayerId,
     transcript,
     updateClip,
+    renameClip,
     getActiveClip,
     getSegment,
     validateSegment,

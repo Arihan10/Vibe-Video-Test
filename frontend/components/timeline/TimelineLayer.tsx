@@ -3,6 +3,7 @@
 import React from 'react';
 import type { Layer } from '@/lib/types';
 import TimelineClip from './TimelineClip';
+import { useEditor } from '@/contexts/EditorContext';
 
 interface TimelineLayerProps {
   layer: Layer;
@@ -11,6 +12,8 @@ interface TimelineLayerProps {
   selectedClipId: string | null;
   onClipClick: (clipId: string) => void;
   onClipDrag: (clipId: string, newStart: number, newEnd: number) => void;
+  onClipRename: (oldId: string, newId: string) => void;
+  onClipResize: (clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => void;
 }
 
 export default function TimelineLayer({
@@ -20,10 +23,13 @@ export default function TimelineLayer({
   selectedClipId,
   onClipClick,
   onClipDrag,
+  onClipRename,
+  onClipResize,
 }: TimelineLayerProps) {
+  const { getSegment } = useEditor();
   return (
     <div className="flex border-b border-gray-700">
-      <div className="w-24 flex-shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
+      <div className="w-36 flex-shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
         <div className="flex items-center gap-2">
           {layer.id === 'Video' ? (
             <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -38,17 +44,27 @@ export default function TimelineLayer({
         </div>
       </div>
       <div className="relative flex-1 h-16 bg-[#2a2a2a]">
-        {layer.clips.map((clip) => (
-          <TimelineClip
-            key={clip.id}
-            clip={clip}
-            duration={duration}
-            isActive={selectedClipId === clip.id}
-            onClick={() => onClipClick(clip.id)}
-            onDrag={(newStart, newEnd) => onClipDrag(clip.id, newStart, newEnd)}
-            otherClips={layer.clips}
-          />
-        ))}
+        {layer.clips.map((clip) => {
+          const segment = getSegment(clip.segmentId);
+          const segmentDuration = segment ? segment.sourceEnd - segment.sourceStart : undefined;
+
+          return (
+            <TimelineClip
+              key={clip.id}
+              clip={clip}
+              duration={duration}
+              isActive={selectedClipId === clip.id}
+              onClick={() => onClipClick(clip.id)}
+              onDrag={(newStart, newEnd) => onClipDrag(clip.id, newStart, newEnd)}
+              onRename={(newId) => onClipRename(clip.id, newId)}
+              onResize={(newStart, newEnd, newTrimStart, newTrimEnd) =>
+                onClipResize(clip.id, newStart, newEnd, newTrimStart, newTrimEnd)
+              }
+              otherClips={layer.clips}
+              segmentDuration={segmentDuration}
+            />
+          );
+        })}
       </div>
     </div>
   );

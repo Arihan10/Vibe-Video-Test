@@ -54,10 +54,10 @@ export default function TimeRuler({ duration, onSeek, rulerRef: externalRulerRef
 
   return (
     <div className="relative h-8 bg-[#1a1a1a] border-b border-gray-700">
-      <div className="absolute left-0 w-24 h-full bg-[#1a1a1a] border-r border-gray-700" />
+      <div className="absolute left-0 w-36 h-full bg-[#1a1a1a] border-r border-gray-700" />
       <div
         ref={rulerRef}
-        className="relative ml-24 h-full cursor-pointer"
+        className="relative ml-36 h-full cursor-pointer"
         onMouseDown={handleMouseDown}
       >
         {markers.map((time) => {

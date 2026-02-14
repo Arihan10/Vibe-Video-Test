@@ -128,7 +128,7 @@ export default function SegmentDisplay() {
       return;
     }
 
-    let newSegments = [...segments];
+    const newSegments = [...segments];
     let nextId = Math.max(...segments.map(s => s.id)) + 1;
 
     // Find source and target segments

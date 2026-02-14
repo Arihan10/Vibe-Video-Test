@@ -10,7 +10,7 @@ import Playhead from './Playhead';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
-  const { editData, selectedClipId, selectClip, updateClip, setEditData } = useEditor();
+  const { editData, selectedClipId, selectClip, updateClip, renameClip, setEditData } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -58,6 +58,19 @@ export default function Timeline() {
     updateClip(layerId, clipId, {
       timelineStart: newStart,
       timelineEnd: newEnd,
+    });
+  };
+
+  const handleClipRename = (layerId: string, oldId: string, newId: string) => {
+    renameClip(layerId, oldId, newId);
+  };
+
+  const handleClipResize = (layerId: string, clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => {
+    updateClip(layerId, clipId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+      trimStart: newTrimStart,
+      trimEnd: newTrimEnd,
     });
   };
 
@@ -153,9 +166,13 @@ export default function Timeline() {
                   selectedClipId={selectedClipId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
+                  onClipRename={(oldId, newId) => handleClipRename(layer.id, oldId, newId)}
+                  onClipResize={(clipId, newStart, newEnd, newTrimStart, newTrimEnd) =>
+                    handleClipResize(layer.id, clipId, newStart, newEnd, newTrimStart, newTrimEnd)
+                  }
                 />
               ))}
-              <div className="absolute top-0 bottom-0 left-24 right-0 pointer-events-none">
+              <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">
                 {/* Playhead */}
                 <Playhead position={playheadPosition} />
                 {/* Project duration indicator */}

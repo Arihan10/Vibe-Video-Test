@@ -116,8 +116,19 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       const video = videoPoolRef.current.get(segment.id);
       if (!video) return;
 
-      // Calculate the exact source time this clip should be at
-      const expectedSourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
+      // Calculate segment source duration and clip trim values
+      const segmentSourceDuration = segment.sourceEnd - segment.sourceStart;
+      const clipTrimStart = activeClip.trimStart ?? 0;
+      const clipTrimEnd = activeClip.trimEnd ?? segmentSourceDuration;
+      const clipSourceDuration = clipTrimEnd - clipTrimStart;
+      const clipTimelineDuration = activeClip.timelineEnd - activeClip.timelineStart;
+
+      // Calculate progress through the clip (0 to 1)
+      const clipProgress = (currentTime - activeClip.timelineStart) / clipTimelineDuration;
+
+      // Map to the trimmed source range
+      const trimmedSourceOffset = clipProgress * clipSourceDuration;
+      const expectedSourceTime = segment.sourceStart + clipTrimStart + trimmedSourceOffset;
 
       // Check if this source time is beyond the video's actual duration
       const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
@@ -156,7 +167,19 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const video = videoPoolRef.current.get(segment.id);
     if (!video) return;
 
-    const sourceTime = segment.sourceStart + (time - activeClip.timelineStart);
+    // Calculate segment source duration and clip trim values
+    const segmentSourceDuration = segment.sourceEnd - segment.sourceStart;
+    const clipTrimStart = activeClip.trimStart ?? 0;
+    const clipTrimEnd = activeClip.trimEnd ?? segmentSourceDuration;
+    const clipSourceDuration = clipTrimEnd - clipTrimStart;
+    const clipTimelineDuration = activeClip.timelineEnd - activeClip.timelineStart;
+
+    // Calculate progress through the clip (0 to 1)
+    const clipProgress = (time - activeClip.timelineStart) / clipTimelineDuration;
+
+    // Map to the trimmed source range
+    const trimmedSourceOffset = clipProgress * clipSourceDuration;
+    const sourceTime = segment.sourceStart + clipTrimStart + trimmedSourceOffset;
 
     // Get actual video duration and clamp source time
     const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
