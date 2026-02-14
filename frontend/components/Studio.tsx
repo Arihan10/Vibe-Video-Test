@@ -7,7 +7,6 @@ import { usePlayer } from '@/contexts/PlayerContext';
 import SegmentDisplay from './SegmentDisplay';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
-import AIInput from './ai/AIInput';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
 import type { Transcript, TranscriptWord } from '@/lib/types';
@@ -98,17 +97,9 @@ function StudioContent() {
         {/* Left: Segment Display (Transcript panel) */}
         <SegmentDisplay />
 
-        {/* Center: Video preview and AI input */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Video preview */}
-          <div className="flex-1 flex items-center justify-center p-8">
-            <div className="w-full max-w-lg">
-              <VideoPreview />
-            </div>
-          </div>
-
-          {/* AI input at bottom of center column */}
-          <AIInput />
+        {/* Center: Video preview */}
+        <div className="flex-1 flex items-center justify-center p-8">
+          <VideoPreview />
         </div>
 
         {/* Right: AI Assistant and Suggestions */}

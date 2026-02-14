@@ -354,12 +354,13 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   };
 
   return (
-    <div className="relative flex items-center justify-center bg-[#0a0a0a] rounded-lg overflow-hidden" style={{ aspectRatio: '9/16' }}>
+    <div className="relative w-full h-full flex items-center justify-center bg-[#0a0a0a] rounded-lg overflow-hidden">
       <canvas
         ref={canvasRef}
         width={width}
         height={height}
         className="max-w-full max-h-full rounded"
+        style={{ aspectRatio: '9/16' }}
       />
 
       {/* Play/Pause overlay */}
