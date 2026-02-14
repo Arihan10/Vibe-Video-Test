@@ -170,10 +170,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
         const newTimelineStart = Math.max(0, clip.timelineStart + deltaTime);
         const timelineDelta = newTimelineStart - clip.timelineStart;
 
-        // Calculate new trim start (can't go below 0, can't exceed trimEnd)
-        const newTrimStart = Math.max(0, Math.min(currentTrimEnd - 0.1, currentTrimStart + timelineDelta));
+        // Calculate new trim start (can go negative to extend before segment start)
+        const newTrimStart = Math.min(currentTrimEnd - 0.1, currentTrimStart + timelineDelta);
 
-        // Clamp timeline start so clip duration matches available source
+        // Timeline start moves to maintain clip duration
         const availableSourceDuration = currentTrimEnd - newTrimStart;
         const clampedTimelineStart = clip.timelineEnd - availableSourceDuration;
 
@@ -185,10 +185,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
         const newTimelineEnd = clip.timelineEnd + deltaTime;
         const timelineDelta = newTimelineEnd - clip.timelineEnd;
 
-        // Calculate new trim end (can't go below trimStart, can't exceed segment duration)
-        const newTrimEnd = Math.min(segmentDuration, Math.max(currentTrimStart + 0.1, currentTrimEnd + timelineDelta));
+        // Calculate new trim end (allow extending beyond segment - Timeline will handle segment extension)
+        const newTrimEnd = Math.max(currentTrimStart + 0.1, currentTrimEnd + timelineDelta);
 
-        // Clamp timeline end so clip duration matches available source
+        // Timeline end extends to match new trim end
         const availableSourceDuration = newTrimEnd - currentTrimStart;
         const clampedTimelineEnd = clip.timelineStart + availableSourceDuration;
 

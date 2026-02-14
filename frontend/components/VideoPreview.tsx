@@ -110,6 +110,11 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       video.onloadedmetadata = async () => {
         durationsMap.set(segment.id, video.duration);
 
+        // Update segment with actual video duration (only if not set)
+        if (segment.duration !== video.duration) {
+          updateSegment(segment.id, { duration: video.duration });
+        }
+
         // Validate segment range
         if (segment.sourceEnd > video.duration) {
           console.warn(
@@ -119,12 +124,13 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           );
         }
 
-        // Generate thumbnails if not already present
-        if (!segment.thumbnails) {
-          console.log(`🖼️  Generating thumbnails for segment ${segment.id}...`);
+        // Generate thumbnails if not already present (skip if already has thumbnails)
+        if (!segment.thumbnails || segment.thumbnails.length === 0) {
           const thumbnails = await generateThumbnails(video, segment);
-          updateSegment(segment.id, { thumbnails });
-          console.log(`✅ Generated ${thumbnails.length} thumbnails for ${segment.id}`);
+          // Only update if we actually generated thumbnails
+          if (thumbnails.length > 0) {
+            updateSegment(segment.id, { thumbnails });
+          }
         }
       };
 
@@ -186,7 +192,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     const activeClip = getActiveClip(currentTime);
     audioManagerRef.current.update(currentTime, isPlaying, activeClip);
-  }, [currentTime, isPlaying, getActiveClip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
@@ -299,7 +306,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     } else {
       renderer.clear();
     }
-  }, [currentTime, isPlaying, getActiveClip, getActiveEffects, getSegment]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
@@ -347,7 +355,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     }
 
     await renderFrame();
-  }, [getActiveClip, getSegment, renderFrame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renderFrame]);
 
   // Expose RenderSurface interface
   useImperativeHandle(ref, () => ({
@@ -417,7 +426,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     if (needsSeek) {
       // Force video to exact position (clamped to valid range)
       const clampedSourceTime = Math.min(sourceTime, videoDuration - 0.01);
-      console.log(`🎯 Seeking ${activeClip.id} (segment: ${segment.id}) to source time: ${clampedSourceTime.toFixed(2)}s`);
       video.currentTime = clampedSourceTime;
       lastTimeRef.current = currentTime;
     } else if (!sourceTimeValid && isPlaying) {
@@ -432,7 +440,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       if (activeVideoRef.current && !activeVideoRef.current.paused) {
         activeVideoRef.current.pause();
       }
-      console.log(`🔄 Switching to clip: ${activeClip.id}, segment: ${segment.id}`);
       activeVideoRef.current = video;
     }
 
@@ -500,7 +507,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         if (!v.paused) v.pause();
       });
     }
-  }, [currentTime, isPlaying, getActiveClip, getSegment, setCurrentTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Continuous rendering loop
   useEffect(() => {

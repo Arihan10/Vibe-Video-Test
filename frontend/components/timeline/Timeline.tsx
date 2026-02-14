@@ -3,13 +3,12 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
-import type { AudioProperties } from '@/lib/types';
+import type { AudioProperties, Effect, EditData, Layer, Clip } from '@/lib/types';
 import TimelineHeader from './TimelineHeader';
 import TimeRuler from './TimeRuler';
 import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
 import EffectPropertiesModal from './EffectPropertiesModal';
-import type { Effect } from '@/lib/types';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
@@ -24,6 +23,8 @@ export default function Timeline() {
     updateEffect,
     setEditData,
     updateClipAudio,
+    getSegment,
+    updateSegment,
   } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -84,12 +85,115 @@ export default function Timeline() {
   };
 
   const handleClipResize = (layerId: string, clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => {
-    updateClip(layerId, clipId, {
-      timelineStart: newStart,
-      timelineEnd: newEnd,
-      trimStart: newTrimStart,
-      trimEnd: newTrimEnd,
-    });
+    // Find the clip and its segment
+    const layer = editData.layers.find(l => l.id === layerId);
+    const clip = layer?.clips?.find(c => c.id === clipId);
+
+    if (!clip) return;
+
+    const segment = getSegment(clip.segmentId);
+
+    if (segment) {
+      // Calculate the absolute source times (what we want from the video file)
+      const requestedSourceStart = segment.sourceStart + newTrimStart;
+      const requestedSourceEnd = segment.sourceStart + newTrimEnd;
+
+      // Clamp to video boundaries: sourceStart >= 0, sourceEnd <= video duration
+      const videoDuration = segment.duration; // Actual video file duration
+
+      if (!videoDuration) {
+        console.warn(`⚠️  Segment ${clip.segmentId} has no duration info - cannot enforce video boundaries`);
+      }
+
+      const clampedSourceStart = Math.max(0, requestedSourceStart);
+      const clampedSourceEnd = videoDuration !== undefined
+        ? Math.min(videoDuration, requestedSourceEnd)
+        : requestedSourceEnd;
+
+      console.log(`🎬 Resize attempt:
+  - Segment ${clip.segmentId} duration: ${videoDuration?.toFixed(2) || 'unknown'}s
+  - Requested source: [${requestedSourceStart.toFixed(2)}s - ${requestedSourceEnd.toFixed(2)}s]
+  - Clamped source: [${clampedSourceStart.toFixed(2)}s - ${clampedSourceEnd.toFixed(2)}s]`);
+
+      // Check if we need to extend the segment boundaries
+      const newSegmentStart = Math.min(segment.sourceStart, clampedSourceStart);
+      const newSegmentEnd = Math.max(segment.sourceEnd, clampedSourceEnd);
+
+      if (newSegmentStart < segment.sourceStart || newSegmentEnd > segment.sourceEnd) {
+        // Segment needs to be extended
+        const segmentStartOffset = segment.sourceStart - newSegmentStart;
+
+        // Update segment boundaries
+        updateSegment(clip.segmentId, {
+          sourceStart: newSegmentStart,
+          sourceEnd: newSegmentEnd,
+        });
+
+        // Calculate trim values relative to the NEW segment boundaries
+        const finalTrimStart = clampedSourceStart - newSegmentStart;
+        const finalTrimEnd = clampedSourceEnd - newSegmentStart;
+
+        // Update ALL clips that use this segment to adjust their trim values
+        const updatedData: EditData = {
+          ...editData,
+          layers: editData.layers.map((l: Layer): Layer => ({
+            ...l,
+            clips: l.clips?.map((c: Clip): Clip => {
+              if (c.segmentId !== clip.segmentId) return c;
+
+              // For the clip being resized, use the new values
+              if (c.id === clipId && l.id === layerId) {
+                // Adjust timeline to match the actual source duration we got
+                const actualSourceDuration = finalTrimEnd - finalTrimStart;
+
+                // If we hit video boundaries, adjust timeline to match available source
+                const finalTimelineEnd = newStart + actualSourceDuration;
+
+                return {
+                  ...c,
+                  timelineStart: newStart,
+                  timelineEnd: finalTimelineEnd,
+                  trimStart: finalTrimStart,
+                  trimEnd: finalTrimEnd,
+                };
+              }
+
+              // For other clips using the same segment, adjust trim offsets
+              const adjustedTrimStart = (c.trimStart ?? 0) + segmentStartOffset;
+              const adjustedTrimEnd = (c.trimEnd ?? (segment.sourceEnd - segment.sourceStart)) + segmentStartOffset;
+
+              return {
+                ...c,
+                trimStart: adjustedTrimStart,
+                trimEnd: adjustedTrimEnd,
+              };
+            }),
+          })),
+        };
+        setEditData(updatedData);
+
+        if (clampedSourceStart !== requestedSourceStart || clampedSourceEnd !== requestedSourceEnd) {
+          console.log(`⚠️  Hit video boundaries: requested [${requestedSourceStart.toFixed(2)}s - ${requestedSourceEnd.toFixed(2)}s], got [${clampedSourceStart.toFixed(2)}s - ${clampedSourceEnd.toFixed(2)}s]`);
+        }
+        console.log(`📐 Extended segment ${clip.segmentId}: [${newSegmentStart.toFixed(2)}s - ${newSegmentEnd.toFixed(2)}s]`);
+      } else {
+        // No segment update needed, just update the clip
+        updateClip(layerId, clipId, {
+          timelineStart: newStart,
+          timelineEnd: newEnd,
+          trimStart: newTrimStart,
+          trimEnd: newTrimEnd,
+        });
+      }
+    } else {
+      // No segment found, just update the clip
+      updateClip(layerId, clipId, {
+        timelineStart: newStart,
+        timelineEnd: newEnd,
+        trimStart: newTrimStart,
+        trimEnd: newTrimEnd,
+      });
+    }
   };
 
   const handleEffectClick = (layerId: string, effectId: string) => {
