@@ -13,7 +13,6 @@ router = APIRouter()
 @router.post("/subtitle", response_model=SubtitleResponse)
 async def subtitle(
     file: UploadFile = File(...),
-    include_words: bool = Query(False, description="Include word-level timestamps in response"),
 ):
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing file")
@@ -54,8 +53,9 @@ async def subtitle(
         transcript_id=transcript.transcript_id,
         language_code=transcript.language_code,
         text=transcript.text,
+        phrases=[SubtitleSegment(**s) for s in segments_result.segments],
         segments=[SubtitleSegment(**s) for s in segments_result.segments],
-        words=transcript.words if include_words else None,
+        words=transcript.words,
     )
 
 
