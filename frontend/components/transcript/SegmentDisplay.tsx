@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { usePlayer } from "@/contexts/PlayerContext";
 import transcriptData from "@/lib/mockTranscript2.json";
 
 type Word = {
@@ -45,6 +46,7 @@ const convertTranscript = (): Segment[] => {
 };
 
 export default function SegmentDisplay() {
+  const { currentTime, seek } = usePlayer();
   const initialSegments = useMemo(() => convertTranscript(), []);
   const [segments, setSegments] = useState(initialSegments);
   const [selectedWord, setSelectedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
@@ -56,6 +58,19 @@ export default function SegmentDisplay() {
   const [dragOverWord, setDragOverWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
   const [hoveredWord, setHoveredWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
   const [hoveredSegmentId, setHoveredSegmentId] = useState<number | null>(null);
+
+  // Find the currently playing word based on timeline position
+  const activeTimelineWord = useMemo(() => {
+    for (const segment of segments) {
+      for (let wordIndex = 0; wordIndex < segment.words.length; wordIndex++) {
+        const word = segment.words[wordIndex];
+        if (currentTime >= word.start && currentTime < word.end) {
+          return { segmentId: segment.id, wordIndex };
+        }
+      }
+    }
+    return null;
+  }, [segments, currentTime]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Backspace" && selectedWord) {
@@ -102,6 +117,12 @@ export default function SegmentDisplay() {
     e.stopPropagation();
     setSelectedWord({ segmentId, wordIndex });
     setActiveSegmentId(segmentId);
+    
+    // Seek to word's start time to sync with timeline
+    const segment = segments.find(s => s.id === segmentId);
+    if (segment && segment.words[wordIndex]) {
+      seek(segment.words[wordIndex].start);
+    }
   };
 
   const handleWordDragStart = (_e: React.DragEvent, segmentId: number, wordIndex: number) => {
@@ -342,6 +363,7 @@ export default function SegmentDisplay() {
                 const isActiveSegment = activeSegmentId === segment.id;
                 const isDraggedWord = draggedWord?.segmentId === segment.id && draggedWord?.wordIndex === wordIndex;
                 const isDropTarget = dragOverWord?.segmentId === segment.id && dragOverWord?.wordIndex === wordIndex;
+                const isPlayingWord = activeTimelineWord?.segmentId === segment.id && activeTimelineWord?.wordIndex === wordIndex;
 
                 return (
                   <span key={`${segment.id}-${wordIndex}`}>
@@ -363,7 +385,7 @@ export default function SegmentDisplay() {
                       }}
                       className={`
                         transition-all duration-150 cursor-pointer
-                        ${isHoveredSegment || isActiveSegment ? 'text-white' : 'text-gray-600'}
+                        ${isPlayingWord ? 'text-white bg-blue-500/20 px-0.5 rounded' : isHoveredSegment || isActiveSegment ? 'text-white' : 'text-gray-600'}
                         ${isSelected || isHoveredWord ? 'underline decoration-2 underline-offset-4' : ''}
                         ${isDraggedWord ? 'opacity-50' : ''}
                         ${isDropTarget ? 'border-l-2 border-blue-500 pl-1' : ''}
@@ -436,6 +458,7 @@ export default function SegmentDisplay() {
                     segment.words.map((word, wordIndex) => {
                       const isSelected = selectedWord?.segmentId === segment.id && selectedWord?.wordIndex === wordIndex;
                       const isHoveredWord = hoveredWord?.segmentId === segment.id && hoveredWord?.wordIndex === wordIndex;
+                      const isPlayingWord = activeTimelineWord?.segmentId === segment.id && activeTimelineWord?.wordIndex === wordIndex;
 
                       return (
                         <span key={`${segment.id}-${wordIndex}`}>
@@ -454,6 +477,7 @@ export default function SegmentDisplay() {
                             }}
                             className={`
                               transition-all duration-150 cursor-pointer
+                              ${isPlayingWord ? 'text-white bg-blue-500/20 px-0.5 rounded' : ''}
                               ${isSelected || isHoveredWord ? 'underline decoration-2 underline-offset-4' : ''}
                             `}
                           >
