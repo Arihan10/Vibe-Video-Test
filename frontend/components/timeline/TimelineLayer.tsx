@@ -46,6 +46,7 @@ export default function TimelineLayer({
             isActive={selectedClipId === clip.id}
             onClick={() => onClipClick(clip.id)}
             onDrag={(newStart, newEnd) => onClipDrag(clip.id, newStart, newEnd)}
+            otherClips={layer.clips}
           />
         ))}
       </div>
