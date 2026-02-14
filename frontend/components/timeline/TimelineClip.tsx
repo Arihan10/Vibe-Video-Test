@@ -38,14 +38,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
     let newStart = targetStart;
     let newEnd = newStart + clipDuration;
 
-    // Constrain to timeline bounds first
+    // Constrain to lower bound (0)
     if (newStart < 0) {
       newStart = 0;
       newEnd = clipDuration;
-    }
-    if (newEnd > duration) {
-      newEnd = duration;
-      newStart = duration - clipDuration;
     }
 
     // If no collision, return the position
@@ -53,52 +49,53 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
       return { start: newStart, end: newEnd };
     }
 
-    // Find gaps between clips where this clip could fit
-    const gaps: { start: number; end: number }[] = [];
-    const sortedClips = [...otherClips].sort((a, b) => a.timelineStart - b.timelineStart);
+    // Clamp against adjacent clips instead of snapping to gaps
+    const sortedClips = [...otherClips]
+      .filter(c => c.id !== clip.id)
+      .sort((a, b) => a.timelineStart - b.timelineStart);
 
-    // Add gap at the beginning
-    if (sortedClips.length === 0 || sortedClips[0].timelineStart >= clipDuration) {
-      gaps.push({ start: 0, end: sortedClips[0]?.timelineStart ?? duration });
-    }
+    let clampedStart = newStart;
+    let clampedEnd = newEnd;
 
-    // Find gaps between clips
-    for (let i = 0; i < sortedClips.length - 1; i++) {
-      const gapStart = sortedClips[i].timelineEnd;
-      const gapEnd = sortedClips[i + 1].timelineStart;
-      if (gapEnd - gapStart >= clipDuration) {
-        gaps.push({ start: gapStart, end: gapEnd });
+    // Check each clip for collision and clamp accordingly
+    for (const otherClip of sortedClips) {
+      // Check if we're colliding with this clip
+      const collides = (
+        (clampedStart >= otherClip.timelineStart && clampedStart < otherClip.timelineEnd) ||
+        (clampedEnd > otherClip.timelineStart && clampedEnd <= otherClip.timelineEnd) ||
+        (clampedStart <= otherClip.timelineStart && clampedEnd >= otherClip.timelineEnd)
+      );
+
+      if (collides) {
+        // Determine which side to clamp to based on drag direction
+        const originalStart = clip.timelineStart;
+        const dragDirection = targetStart - originalStart;
+
+        if (dragDirection > 0) {
+          // Dragging right - clamp to left edge of obstacle
+          clampedStart = otherClip.timelineStart - clipDuration;
+          clampedEnd = otherClip.timelineStart;
+        } else {
+          // Dragging left - clamp to right edge of obstacle
+          clampedStart = otherClip.timelineEnd;
+          clampedEnd = otherClip.timelineEnd + clipDuration;
+        }
+
+        // Ensure we don't go below 0
+        if (clampedStart < 0) {
+          clampedStart = 0;
+          clampedEnd = clipDuration;
+        }
+
+        // Recheck collision after clamping (in case we're sandwiched)
+        if (checkCollision(clampedStart, clampedEnd)) {
+          // If still colliding, return original position
+          return { start: clip.timelineStart, end: clip.timelineEnd };
+        }
       }
     }
 
-    // Add gap at the end
-    if (sortedClips.length > 0) {
-      const lastClipEnd = sortedClips[sortedClips.length - 1].timelineEnd;
-      if (duration - lastClipEnd >= clipDuration) {
-        gaps.push({ start: lastClipEnd, end: duration });
-      }
-    }
-
-    // Find the gap closest to the target position
-    let closestGap = gaps[0];
-    let minDistance = Math.abs(targetStart - (closestGap?.start ?? 0));
-
-    for (const gap of gaps) {
-      const distance = Math.abs(targetStart - gap.start);
-      if (distance < minDistance) {
-        minDistance = distance;
-        closestGap = gap;
-      }
-    }
-
-    if (closestGap) {
-      // Snap to the closest valid position within the gap
-      const snapStart = Math.max(closestGap.start, Math.min(targetStart, closestGap.end - clipDuration));
-      return { start: snapStart, end: snapStart + clipDuration };
-    }
-
-    // No valid position found, return current position
-    return { start: clip.timelineStart, end: clip.timelineEnd };
+    return { start: clampedStart, end: clampedEnd };
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -119,18 +116,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
       const deltaTime = (deltaX / rect.width) * duration;
 
       const targetStart = startTime + deltaTime;
-      let targetEnd = targetStart + clipDuration;
+      const targetEnd = targetStart + clipDuration;
 
-      // Constrain to bounds
-      if (targetStart < 0) {
-        targetEnd = clipDuration;
-      } else if (targetEnd > duration) {
-        targetEnd = duration;
-      } else {
-        targetEnd = targetStart + clipDuration;
-      }
-
-      const wouldCollide = checkCollision(Math.max(0, targetStart), Math.min(targetEnd, duration));
+      // Check collision only if not at the start
+      const wouldCollide = targetStart >= 0 && checkCollision(Math.max(0, targetStart), targetEnd);
       setHasCollision(wouldCollide);
 
       const validPosition = findNearestValidPosition(targetStart);

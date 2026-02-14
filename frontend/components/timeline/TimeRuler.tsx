@@ -16,7 +16,10 @@ function formatTime(seconds: number): string {
 export default function TimeRuler({ duration, onSeek }: TimeRulerProps) {
   const rulerRef = useRef<HTMLDivElement>(null);
   const markers: number[] = [];
-  for (let i = 0; i <= duration; i += 10) {
+
+  // Create markers every 10 seconds
+  const markerInterval = 10;
+  for (let i = 0; i <= duration; i += markerInterval) {
     markers.push(i);
   }
 

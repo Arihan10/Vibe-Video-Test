@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import TimelineHeader from './TimelineHeader';
@@ -9,11 +9,45 @@ import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
 
 export default function Timeline() {
-  const { currentTime, duration, seek } = usePlayer();
-  const { editData, selectedClipId, selectClip, updateClip } = useEditor();
+  const { currentTime, duration, seek, isPlaying } = usePlayer();
+  const { editData, selectedClipId, selectClip, updateClip, setEditData } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [timelineHeight, setTimelineHeight] = useState(240); // Default 240px
   const [isResizing, setIsResizing] = useState(false);
+  const [zoom, setZoom] = useState(1.0); // Default zoom level
+  const [isDraggingDuration, setIsDraggingDuration] = useState(false);
+
+  // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
+  const maxClipEnd = Math.max(
+    duration,
+    ...editData.layers.flatMap(layer => layer.clips.map(clip => clip.timelineEnd)),
+    60 // Minimum 60 seconds
+  );
+  const virtualDuration = Math.max(maxClipEnd + 60, 300); // Always show at least 60s extra, min 300s total
+
+  // Auto-scroll timeline to follow playhead when playing
+  useEffect(() => {
+    if (!isPlaying || !scrollContainerRef.current || !timelineRef.current) return;
+
+    const scrollContainer = scrollContainerRef.current;
+    const timelineWidth = timelineRef.current.offsetWidth;
+    const containerWidth = scrollContainer.offsetWidth;
+
+    // Calculate playhead position in pixels
+    const playheadPixels = (currentTime / virtualDuration) * timelineWidth;
+
+    // Keep playhead centered when possible
+    const targetScroll = playheadPixels - containerWidth / 2;
+
+    // Smooth scroll to keep playhead visible
+    if (playheadPixels < scrollContainer.scrollLeft || playheadPixels > scrollContainer.scrollLeft + containerWidth) {
+      scrollContainer.scrollTo({
+        left: Math.max(0, targetScroll),
+        behavior: 'smooth'
+      });
+    }
+  }, [currentTime, isPlaying, virtualDuration]);
 
   const handleClipClick = (layerId: string, clipId: string) => {
     selectClip(layerId, clipId);
@@ -49,7 +83,46 @@ export default function Timeline() {
     document.addEventListener('mouseup', handleMouseUp);
   };
 
-  const playheadPosition = (currentTime / duration) * 100;
+  const handleZoomIn = () => {
+    setZoom(prev => Math.min(3.0, prev + 0.25));
+  };
+
+  const handleZoomOut = () => {
+    setZoom(prev => Math.max(0.5, prev - 0.25));
+  };
+
+  const handleDurationDragStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingDuration(true);
+
+    const timelineElement = timelineRef.current;
+    if (!timelineElement) return;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      if (!timelineElement) return;
+      const rect = timelineElement.getBoundingClientRect();
+      const x = moveEvent.clientX - rect.left - 96; // Subtract left margin
+      const percentage = Math.max(0, Math.min(1, x / (rect.width - 96)));
+      const newDuration = Math.max(1, percentage * virtualDuration);
+
+      setEditData({
+        ...editData,
+        duration: newDuration,
+      });
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingDuration(false);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const playheadPosition = (currentTime / virtualDuration) * 100;
 
   return (
     <div className="bg-[#0f0f0f] border-t border-gray-800 flex-shrink-0" style={{ height: `${timelineHeight}px` }}>
@@ -59,22 +132,42 @@ export default function Timeline() {
         className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-gray-900'}`}
       />
       <div className="flex flex-col h-full overflow-hidden">
-        <TimelineHeader />
-        <div className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="relative" ref={timelineRef}>
-            <TimeRuler duration={duration} onSeek={seek} />
+        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} />
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto overflow-x-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900"
+          style={{
+            scrollbarWidth: 'thin',
+            scrollbarColor: '#4b5563 #111827'
+          }}
+        >
+          <div className="relative" ref={timelineRef} style={{ minWidth: `${200 * zoom}%` }}>
+            <TimeRuler duration={virtualDuration} onSeek={seek} />
             <div className="relative">
               {editData.layers.map((layer) => (
                 <TimelineLayer
                   key={layer.id}
                   layer={layer}
-                  duration={duration}
+                  duration={virtualDuration}
                   currentTime={currentTime}
                   selectedClipId={selectedClipId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
                 />
               ))}
+              {/* Project duration indicator */}
+              <div
+                onMouseDown={handleDurationDragStart}
+                className={`absolute top-0 bottom-0 border-r-2 cursor-ew-resize group ${
+                  isDraggingDuration
+                    ? 'border-purple-400 bg-purple-500/20'
+                    : 'border-purple-500/40 hover:border-purple-400 hover:bg-purple-500/10'
+                }`}
+                style={{ left: `${(duration / virtualDuration) * 100}%`, marginLeft: '96px', width: '8px', marginRight: '-4px' }}
+                title={`Project end: ${duration.toFixed(2)}s (drag to adjust)`}
+              >
+                <div className="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-3 h-8 bg-purple-500/60 rounded opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
               <div className="absolute top-0 bottom-0 left-24 right-0 pointer-events-none">
                 <Playhead position={playheadPosition} />
               </div>
