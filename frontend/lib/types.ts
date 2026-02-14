@@ -40,7 +40,7 @@ export interface Layer {
 // Complete edit data structure
 export interface EditData {
   duration: number;
-  segments: Segment[];
+  segments?: Segment[]; // Optional for legacy data
   layers: Layer[];
 }
 

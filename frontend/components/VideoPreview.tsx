@@ -10,6 +10,7 @@ import { registerRenderSurface } from '@/lib/player-api';
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoPoolRef = useRef<Map<string, HTMLVideoElement>>(new Map()); // Keyed by segment ID
+  const videoDurationsRef = useRef<Map<string, number>>(new Map()); // Track actual video durations
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
@@ -40,6 +41,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   // Preload video pool (one video element per segment)
   useEffect(() => {
     const videoPool = videoPoolRef.current;
+    const durationsMap = videoDurationsRef.current;
     const segments = editData.segments || [];
 
     // Create video elements for each segment
@@ -58,6 +60,21 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         : window.location.origin + segment.src;
 
       video.src = videoSrc;
+
+      // Capture video duration when loaded
+      video.onloadedmetadata = () => {
+        durationsMap.set(segment.id, video.duration);
+
+        // Validate segment range
+        if (segment.sourceEnd > video.duration) {
+          console.warn(
+            `⚠️  Segment ${segment.id} has invalid range: ` +
+            `sourceEnd (${segment.sourceEnd}s) exceeds video duration (${video.duration.toFixed(2)}s). ` +
+            `Missing portion will show as grey.`
+          );
+        }
+      };
+
       video.load();
 
       videoPool.set(segment.id, video);
@@ -97,16 +114,27 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       if (!segment) return;
 
       const video = videoPoolRef.current.get(segment.id);
-      if (!video || video.readyState < video.HAVE_CURRENT_DATA) return;
+      if (!video) return;
 
       // Calculate the exact source time this clip should be at
       const expectedSourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
+
+      // Check if this source time is beyond the video's actual duration
+      const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
+      if (expectedSourceTime >= videoDuration) {
+        // Source time is invalid - show grey/empty
+        renderer.clear();
+        return;
+      }
+
+      // Check if video has data
+      if (video.readyState < video.HAVE_CURRENT_DATA) return;
 
       // Verify video is at correct position (within 0.05s tolerance)
       const timeDiff = Math.abs(video.currentTime - expectedSourceTime);
       if (timeDiff > 0.05 && !isPlaying) {
         // If paused and video is not at correct position, seek it
-        video.currentTime = expectedSourceTime;
+        video.currentTime = Math.min(expectedSourceTime, videoDuration - 0.01);
         return; // Don't render this frame, wait for seek to complete
       }
 
@@ -130,8 +158,12 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     const sourceTime = segment.sourceStart + (time - activeClip.timelineStart);
 
-    if (Math.abs(video.currentTime - sourceTime) > 0.1) {
-      video.currentTime = sourceTime;
+    // Get actual video duration and clamp source time
+    const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
+    const clampedSourceTime = Math.min(sourceTime, Math.max(0, videoDuration - 0.01));
+
+    if (Math.abs(video.currentTime - clampedSourceTime) > 0.1) {
+      video.currentTime = clampedSourceTime;
       await new Promise<void>((resolve) => {
         const onSeeked = () => {
           video.removeEventListener('seeked', onSeeked);
@@ -195,17 +227,30 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     // Calculate exact source time for this clip at current timeline position
     const sourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
 
+    // Get actual video duration
+    const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
+
+    // Check if source time is valid
+    const sourceTimeValid = sourceTime < videoDuration;
+
     // Check if video element changed (switching between segments)
     const videoChanged = activeVideoRef.current !== video;
-    const needsSeek = videoChanged ||
-                      (!isPlaying && Math.abs(currentTime - lastTimeRef.current) > 0.5) ||
-                      Math.abs(video.currentTime - sourceTime) > 0.1;
+    const needsSeek = sourceTimeValid && (
+      videoChanged ||
+      (!isPlaying && Math.abs(currentTime - lastTimeRef.current) > 0.5) ||
+      Math.abs(video.currentTime - sourceTime) > 0.1
+    );
 
     if (needsSeek) {
-      // Force video to exact position
-      console.log(`🎯 Seeking ${activeClip.id} (segment: ${segment.id}) to source time: ${sourceTime.toFixed(2)}s`);
-      video.currentTime = sourceTime;
+      // Force video to exact position (clamped to valid range)
+      const clampedSourceTime = Math.min(sourceTime, videoDuration - 0.01);
+      console.log(`🎯 Seeking ${activeClip.id} (segment: ${segment.id}) to source time: ${clampedSourceTime.toFixed(2)}s`);
+      video.currentTime = clampedSourceTime;
       lastTimeRef.current = currentTime;
+    } else if (!sourceTimeValid && isPlaying) {
+      // We're trying to play beyond video duration - pause
+      console.warn(`⚠️  Cannot play ${activeClip.id}: source time ${sourceTime.toFixed(2)}s exceeds video duration ${videoDuration.toFixed(2)}s`);
+      video.pause();
     }
 
     // Update active video reference
@@ -246,6 +291,14 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
         const videoTime = video.currentTime;
         const timelineTime = clipStart + (videoTime - segmentStart);
+
+        // Check if we're at the end of the actual video file
+        const videoDuration = videoDurationsRef.current.get(segmentId) || video.duration;
+        if (videoTime >= videoDuration - 0.1) {
+          console.log(`⏹️  Video ${segmentId} reached end of file at ${videoTime.toFixed(2)}s`);
+          video.pause();
+          return;
+        }
 
         // Debug logging (throttled)
         if (Math.random() < 0.1) {

@@ -63,8 +63,8 @@
         {
           "id": "broll1",
           "src": "/videos/IMG_0660.MOV",
-          "sourceStart": 5.0,
-          "sourceEnd": 8.0,
+          "sourceStart": 3.0,
+          "sourceEnd": 6.0,
           "timelineStart": 7.0,
           "timelineEnd": 10.0,
           "transform": {

@@ -13,6 +13,7 @@ interface EditorState {
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
   getActiveClip: (time: number) => Clip | null;
   getSegment: (segmentId: string) => Segment | undefined;
+  validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
@@ -41,12 +42,19 @@ function migrateLegacyData(data: EditData): EditData {
 
         if (!segmentMap.has(key)) {
           const segmentId = `segment_${segments.length + 1}`;
-          segments.push({
+          const newSegment: Segment = {
             id: segmentId,
             src: clip.src,
             sourceStart: clip.sourceStart,
             sourceEnd: clip.sourceEnd,
-          });
+          };
+
+          // Basic validation
+          if (clip.sourceStart < 0 || clip.sourceEnd <= clip.sourceStart) {
+            console.error(`  ❌ Invalid segment range for ${clip.id}: [${clip.sourceStart}s-${clip.sourceEnd}s]`);
+          }
+
+          segments.push(newSegment);
           segmentMap.set(key, segmentId);
           console.log(`  📦 Created ${segmentId}: ${clip.src} [${clip.sourceStart}s-${clip.sourceEnd}s]`);
         }
@@ -110,6 +118,29 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     return editData.segments?.find(seg => seg.id === segmentId);
   }, [editData.segments]);
 
+  const validateSegment = useCallback((segment: Segment): { valid: boolean; message?: string } => {
+    // Check basic validity
+    if (segment.sourceStart < 0) {
+      return { valid: false, message: 'sourceStart cannot be negative' };
+    }
+
+    if (segment.sourceEnd <= segment.sourceStart) {
+      return { valid: false, message: 'sourceEnd must be greater than sourceStart' };
+    }
+
+    // If we have duration info, validate against it
+    if (segment.duration !== undefined) {
+      if (segment.sourceEnd > segment.duration) {
+        return {
+          valid: false,
+          message: `sourceEnd (${segment.sourceEnd}s) exceeds video duration (${segment.duration}s)`
+        };
+      }
+    }
+
+    return { valid: true };
+  }, []);
+
   const wrappedSetEditData = useCallback((data: EditData) => {
     setEditData(migrateLegacyData(data));
   }, []);
@@ -122,6 +153,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     updateClip,
     getActiveClip,
     getSegment,
+    validateSegment,
     selectClip,
     setEditData: wrappedSetEditData,
     setTranscript,
