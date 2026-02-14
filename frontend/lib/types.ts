@@ -16,6 +16,14 @@ export interface Segment {
   thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
+// Audio properties for clips
+export interface AudioProperties {
+  muted: boolean;
+  gain: number; // 0.0 to 2.0, where 1.0 is original volume
+  fadeIn: number; // Fade in duration in seconds
+  fadeOut: number; // Fade out duration in seconds
+}
+
 // Individual clip within a layer (references a segment)
 export interface Clip {
   id: string;
@@ -26,6 +34,9 @@ export interface Clip {
   trimEnd?: number;   // Offset from segment's sourceStart (default segment duration)
   transform: Transform;
   opacity?: number;
+
+  // Audio properties (only applies to A-roll video clips with embedded audio)
+  audio?: AudioProperties;
 
   // Legacy support (will be migrated to segments)
   src?: string;

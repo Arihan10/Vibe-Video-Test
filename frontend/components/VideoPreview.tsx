@@ -7,6 +7,7 @@ import type { RenderSurface } from '@/lib/export';
 import type { Segment } from '@/lib/types';
 import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
+import { AudioPlaybackManager } from '@/lib/audio-playback';
 
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -15,6 +16,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
+  const audioManagerRef = useRef<AudioPlaybackManager | null>(null);
 
   const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
   const { getActiveClip, getSegment, editData, updateSegment } = useEditor();
@@ -153,6 +155,39 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [editData.segments, generateThumbnails, updateSegment]);
 
+  // Initialize audio playback manager
+  useEffect(() => {
+    // Clean up old manager if exists
+    if (audioManagerRef.current) {
+      audioManagerRef.current.dispose();
+      audioManagerRef.current = null;
+    }
+
+    // Create new manager
+    const manager = new AudioPlaybackManager(editData);
+    audioManagerRef.current = manager;
+
+    // Initialize asynchronously
+    manager.initialize().catch(err => {
+      console.error('Failed to initialize audio manager:', err);
+    });
+
+    return () => {
+      if (audioManagerRef.current) {
+        audioManagerRef.current.dispose();
+        audioManagerRef.current = null;
+      }
+    };
+  }, [editData]);
+
+  // Update audio playback during playback
+  useEffect(() => {
+    if (!audioManagerRef.current) return;
+
+    const activeClip = getActiveClip(currentTime);
+    audioManagerRef.current.update(currentTime, isPlaying, activeClip);
+  }, [currentTime, isPlaying, getActiveClip]);
+
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
     const renderer = rendererRef.current;
@@ -245,6 +280,11 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         };
         video.addEventListener('seeked', onSeeked);
       });
+    }
+
+    // Seek audio as well
+    if (audioManagerRef.current) {
+      await audioManagerRef.current.seek(time, activeClip);
     }
 
     await renderFrame();

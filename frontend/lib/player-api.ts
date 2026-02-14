@@ -32,6 +32,7 @@
 
 import type { RenderSurface } from '@/lib/export';
 import { exportVideo as exportVideoInternal } from '@/lib/export';
+import type { EditData } from '@/lib/types';
 
 let globalRenderSurface: RenderSurface | null = null;
 
@@ -88,7 +89,7 @@ export async function exportFrames(
   const frameDuration = 1 / fps;
   let currentTime = startTime;
   let frameNumber = 0;
-
+ 
   while (currentTime <= endTime) {
     // Seek to the frame time
     await api.seek(currentTime);
@@ -144,6 +145,7 @@ export async function exportFrame(time: number, format: string = 'image/png'): P
  *
  * @param fps - Frames per second for the output video (default: 30)
  * @param duration - Duration of the video in seconds
+ * @param editData - Optional edit data for audio processing
  * @param onProgress - Optional callback for progress updates (0-1)
  * @param signal - Optional AbortSignal for cancellation
  * @returns Promise that resolves to the video Blob
@@ -152,8 +154,8 @@ export async function exportFrame(time: number, format: string = 'image/png'): P
  * ```typescript
  * import { exportVideo } from '@/lib/player-api';
  *
- * // Export a 10-second video at 30fps
- * const videoBlob = await exportVideo(30, 10, (progress) => {
+ * // Export a 10-second video at 30fps with audio
+ * const videoBlob = await exportVideo(30, 10, editData, (progress) => {
  *   console.log(`Export progress: ${Math.round(progress * 100)}%`);
  * });
  *
@@ -169,6 +171,7 @@ export async function exportFrame(time: number, format: string = 'image/png'): P
 export async function exportVideo(
   fps: number = 30,
   duration: number,
+  editData?: EditData,
   onProgress?: (progress: number) => void,
   signal?: AbortSignal
 ): Promise<Blob> {
@@ -177,5 +180,5 @@ export async function exportVideo(
     throw new Error('Player API not available. Make sure the video player is initialized.');
   }
 
-  return exportVideoInternal(api, fps, duration, onProgress, signal);
+  return exportVideoInternal(api, fps, duration, editData, onProgress, signal);
 }

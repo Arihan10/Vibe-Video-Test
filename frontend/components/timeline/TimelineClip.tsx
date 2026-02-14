@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { Clip } from '@/lib/types';
+import type { Clip, AudioProperties } from '@/lib/types';
+import AudioWaveform from './AudioWaveform';
 
 interface TimelineClipProps {
   clip: Clip;
@@ -14,9 +15,11 @@ interface TimelineClipProps {
   otherClips: Clip[]; // Other clips in the same layer for collision detection
   segmentDuration?: number; // Duration of the source segment for resize constraints
   thumbnails?: string[]; // Thumbnail preview images
+  onAudioUpdate?: (audioProps: Partial<AudioProperties>) => void; // Update audio properties
+  sourcePath?: string; // Path to source video file (for waveform)
 }
 
-export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, onRename, onResize, otherClips, segmentDuration, thumbnails }: TimelineClipProps) {
+export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, onRename, onResize, otherClips, segmentDuration, thumbnails, onAudioUpdate, sourcePath }: TimelineClipProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState<'left' | 'right' | null>(null);
   const [hasCollision, setHasCollision] = useState(false);
@@ -304,6 +307,19 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
         </div>
       )}
 
+      {/* Audio waveform (if audio exists) */}
+      {clip.audio && sourcePath && (
+        <AudioWaveform
+          src={sourcePath}
+          sourceStart={clip.trimStart ?? 0}
+          sourceEnd={clip.trimEnd ?? clipDuration}
+          muted={clip.audio.muted}
+          gain={clip.audio.gain}
+          fadeIn={clip.audio.fadeIn}
+          fadeOut={clip.audio.fadeOut}
+        />
+      )}
+
       {/* Colored overlay */}
       <div
         className={`absolute inset-0 ${
@@ -333,6 +349,56 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
           className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20 z-20"
           onClick={(e) => e.stopPropagation()}
         />
+      )}
+
+      {/* Audio controls */}
+      {clip.audio && onAudioUpdate && (
+        <div className="absolute top-1 right-1 z-20">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onAudioUpdate({ muted: !clip.audio?.muted });
+            }}
+            className="p-1 rounded bg-black/50 hover:bg-black/70 transition-colors"
+            title={clip.audio.muted ? 'Unmute audio' : 'Mute audio'}
+          >
+            {clip.audio.muted ? (
+              <svg
+                className="w-3 h-3 text-gray-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
+                />
+              </svg>
+            ) : (
+              <svg
+                className="w-3 h-3 text-blue-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                />
+              </svg>
+            )}
+          </button>
+        </div>
       )}
 
       {/* Clip label */}

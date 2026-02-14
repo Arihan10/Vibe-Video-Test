@@ -26,6 +26,7 @@ export default function ExportButton() {
       const videoBlob = await exportVideo(
         30, // fps
         editData.duration, // duration from edit data
+        editData, // edit data for audio processing
         (progress) => {
           setProgress(progress);
         }

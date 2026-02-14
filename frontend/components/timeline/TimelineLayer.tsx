@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { Layer } from '@/lib/types';
+import type { Layer, AudioProperties } from '@/lib/types';
 import TimelineClip from './TimelineClip';
 import { useEditor } from '@/contexts/EditorContext';
 
@@ -14,6 +14,7 @@ interface TimelineLayerProps {
   onClipDrag: (clipId: string, newStart: number, newEnd: number) => void;
   onClipRename: (oldId: string, newId: string) => void;
   onClipResize: (clipId: string, newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => void;
+  onAudioUpdate: (clipId: string, audioProps: Partial<AudioProperties>) => void;
 }
 
 export default function TimelineLayer({
@@ -25,8 +26,13 @@ export default function TimelineLayer({
   onClipDrag,
   onClipRename,
   onClipResize,
+  onAudioUpdate,
 }: TimelineLayerProps) {
   const { getSegment } = useEditor();
+
+  // Check if this is an A-roll layer (has audio)
+  const isArollLayer = layer.zIndex === 0 || layer.id.includes('main') || layer.id.includes('video-main');
+
   return (
     <div className="flex border-b border-gray-700">
       <div className="w-36 flex-shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
@@ -48,6 +54,7 @@ export default function TimelineLayer({
           const segment = getSegment(clip.segmentId);
           const segmentDuration = segment ? segment.sourceEnd - segment.sourceStart : undefined;
           const thumbnails = segment?.thumbnails;
+          const sourcePath = segment?.src ?? clip.src;
 
           return (
             <TimelineClip
@@ -64,6 +71,8 @@ export default function TimelineLayer({
               otherClips={layer.clips}
               segmentDuration={segmentDuration}
               thumbnails={thumbnails}
+              onAudioUpdate={isArollLayer ? (audioProps) => onAudioUpdate(clip.id, audioProps) : undefined}
+              sourcePath={isArollLayer ? sourcePath : undefined}
             />
           );
         })}

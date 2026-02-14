@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import type { EditData, Clip, Transcript, Segment } from '@/lib/types';
+import type { EditData, Clip, Transcript, Segment, AudioProperties } from '@/lib/types';
 import sampleEditData from '@/lib/sampleEdit.json';
 import sampleTranscript from '@/lib/sampleTranscript.json';
 
@@ -19,6 +19,9 @@ interface EditorState {
   selectClip: (layerId: string | null, clipId: string | null) => void;
   setEditData: (data: EditData) => void;
   setTranscript: (transcript: Transcript) => void;
+  updateClipAudio: (layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => void;
+  splitClip: (layerId: string, clipId: string, splitTime: number) => { leftClipId: string; rightClipId: string } | null;
+  deleteClip: (layerId: string, clipId: string) => void;
 }
 
 const EditorContext = createContext<EditorState | undefined>(undefined);
@@ -178,6 +181,136 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setEditData(migrateLegacyData(data));
   }, []);
 
+  const updateClipAudio = useCallback((layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId) return layer;
+        return {
+          ...layer,
+          clips: layer.clips.map((clip) => {
+            if (clip.id !== clipId) return clip;
+            return {
+              ...clip,
+              audio: {
+                muted: clip.audio?.muted ?? false,
+                gain: clip.audio?.gain ?? 1.0,
+                fadeIn: clip.audio?.fadeIn ?? 0,
+                fadeOut: clip.audio?.fadeOut ?? 0,
+                ...audioProps,
+              },
+            };
+          }),
+        };
+      }),
+    }));
+  }, []);
+
+  const splitClip = useCallback((layerId: string, clipId: string, splitTime: number): { leftClipId: string; rightClipId: string } | null => {
+    let result: { leftClipId: string; rightClipId: string } | null = null;
+
+    setEditData((prevData) => {
+      const layer = prevData.layers.find(l => l.id === layerId);
+      const clip = layer?.clips.find(c => c.id === clipId);
+
+      if (!clip || !layer) {
+        console.error('Clip or layer not found');
+        return prevData;
+      }
+
+      // Validate split time is within clip bounds
+      if (splitTime <= clip.timelineStart || splitTime >= clip.timelineEnd) {
+        console.error('Split time must be within clip bounds');
+        return prevData;
+      }
+
+      // Calculate durations
+      const clipDuration = clip.timelineEnd - clip.timelineStart;
+      const leftDuration = splitTime - clip.timelineStart;
+      const rightDuration = clip.timelineEnd - splitTime;
+
+      // Create new clip IDs
+      const leftClipId = `${clip.id}_left`;
+      const rightClipId = `${clip.id}_right`;
+
+      // Calculate trim offsets
+      const currentTrimStart = clip.trimStart ?? 0;
+      const currentTrimEnd = clip.trimEnd ?? (editData.segments?.find(s => s.id === clip.segmentId)?.sourceEnd ?? clipDuration);
+
+      const leftTrimStart = currentTrimStart;
+      const leftTrimEnd = currentTrimStart + leftDuration;
+      const rightTrimStart = currentTrimStart + leftDuration;
+      const rightTrimEnd = currentTrimEnd;
+
+      // Inherit audio properties, clipping fades to new durations
+      const parentAudio = clip.audio ?? { muted: false, gain: 1.0, fadeIn: 0, fadeOut: 0 };
+      const leftAudio: AudioProperties = {
+        ...parentAudio,
+        fadeIn: Math.min(parentAudio.fadeIn, leftDuration),
+        fadeOut: Math.min(parentAudio.fadeOut, leftDuration),
+      };
+      const rightAudio: AudioProperties = {
+        ...parentAudio,
+        fadeIn: Math.min(parentAudio.fadeIn, rightDuration),
+        fadeOut: Math.min(parentAudio.fadeOut, rightDuration),
+      };
+
+      // Create left and right clips
+      const leftClip: Clip = {
+        ...clip,
+        id: leftClipId,
+        timelineEnd: splitTime,
+        trimStart: leftTrimStart,
+        trimEnd: leftTrimEnd,
+        audio: leftAudio,
+      };
+
+      const rightClip: Clip = {
+        ...clip,
+        id: rightClipId,
+        timelineStart: splitTime,
+        trimStart: rightTrimStart,
+        trimEnd: rightTrimEnd,
+        audio: rightAudio,
+      };
+
+      // Replace the original clip with left and right clips
+      const newClips = layer.clips.flatMap(c =>
+        c.id === clipId ? [leftClip, rightClip] : [c]
+      );
+
+      result = { leftClipId, rightClipId };
+
+      return {
+        ...prevData,
+        layers: prevData.layers.map(l =>
+          l.id === layerId ? { ...l, clips: newClips } : l
+        ),
+      };
+    });
+
+    return result;
+  }, [editData.segments]);
+
+  const deleteClip = useCallback((layerId: string, clipId: string) => {
+    setEditData((prevData) => ({
+      ...prevData,
+      layers: prevData.layers.map((layer) => {
+        if (layer.id !== layerId) return layer;
+        return {
+          ...layer,
+          clips: layer.clips.filter(clip => clip.id !== clipId),
+        };
+      }),
+    }));
+
+    // Clear selection if deleted clip was selected
+    if (selectedClipId === clipId && selectedLayerId === layerId) {
+      setSelectedClipId(null);
+      setSelectedLayerId(null);
+    }
+  }, [selectedClipId, selectedLayerId]);
+
   const value: EditorState = {
     editData,
     selectedClipId,
@@ -192,6 +325,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     selectClip,
     setEditData: wrappedSetEditData,
     setTranscript,
+    updateClipAudio,
+    splitClip,
+    deleteClip,
   };
 
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
