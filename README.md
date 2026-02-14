@@ -49,4 +49,4 @@ Example:
 Response includes:
 - Full transcript: `text`
 - Word timestamps: `words[]`
-- Re-segmented phrases: `phrases[]` (and `segments[]` for compatibility)
+- Re-segmented phrases: `phrases[]`

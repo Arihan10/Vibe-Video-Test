@@ -54,7 +54,6 @@ async def subtitle(
         language_code=transcript.language_code,
         text=transcript.text,
         phrases=[SubtitleSegment(**s) for s in segments_result.segments],
-        segments=[SubtitleSegment(**s) for s in segments_result.segments],
         words=transcript.words,
     )
 
