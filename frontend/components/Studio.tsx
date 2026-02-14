@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
 import { EditorProvider, useEditor } from '@/contexts/EditorContext';
 import { usePlayer } from '@/contexts/PlayerContext';
-import TranscriptPanel from './transcript/TranscriptPanel';
+import SegmentDisplay from './SegmentDisplay';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import AIInput from './ai/AIInput';
@@ -95,8 +95,8 @@ function StudioContent() {
     <div className="flex flex-col h-screen bg-[#0a0a0a] overflow-hidden">
       {/* Main content area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left: Transcript panel */}
-        <TranscriptPanel />
+        {/* Left: Segment Display (Transcript panel) */}
+        <SegmentDisplay />
 
         {/* Center: Video preview and AI input */}
         <div className="flex-1 flex flex-col min-w-0">

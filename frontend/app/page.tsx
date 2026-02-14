@@ -10,7 +10,6 @@ import VideoPlayer from '../components/VideoPlayer';
 export default function Home() {
   return (
     <div className="flex min-h-screen bg-white">
-      <SegmentDisplay />
       <Studio/>
       {/* <VideoPlayer /> */}
     </div>

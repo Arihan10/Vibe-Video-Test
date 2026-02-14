@@ -76,7 +76,7 @@ function migrateLegacyData(data: EditData): EditData {
 
 export function EditorProvider({ children }: { children: React.ReactNode }) {
   const [editData, setEditData] = useState<EditData>(() =>
-    migrateLegacyData(sampleEditData as EditData)
+    migrateLegacyData(sampleEditData as unknown as EditData)
   );
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
