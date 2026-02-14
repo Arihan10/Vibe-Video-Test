@@ -22,9 +22,43 @@ out vec4 outColor;
 
 uniform sampler2D u_texture;
 uniform float u_opacity;
+uniform float u_brightness;  // -1 to 1
+uniform float u_contrast;    // -1 to 1
+uniform float u_saturation;  // -1 to 1
+uniform float u_blur;        // 0 to 20
+
+// Simple box blur
+vec4 applyBlur(sampler2D tex, vec2 uv, float amount) {
+  if (amount < 0.01) return texture(tex, uv);
+
+  vec4 color = vec4(0.0);
+  float total = 0.0;
+  float pixelSize = amount * 0.001;
+
+  for (float x = -4.0; x <= 4.0; x += 1.0) {
+    for (float y = -4.0; y <= 4.0; y += 1.0) {
+      color += texture(tex, uv + vec2(x, y) * pixelSize);
+      total += 1.0;
+    }
+  }
+
+  return color / total;
+}
 
 void main() {
-  vec4 color = texture(u_texture, v_texCoord);
+  // Apply blur
+  vec4 color = applyBlur(u_texture, v_texCoord, u_blur);
+
+  // Apply brightness
+  color.rgb += u_brightness;
+
+  // Apply contrast
+  color.rgb = (color.rgb - 0.5) * (1.0 + u_contrast) + 0.5;
+
+  // Apply saturation
+  float gray = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+  color.rgb = mix(vec3(gray), color.rgb, 1.0 + u_saturation);
+
   outColor = vec4(color.rgb, color.a * u_opacity);
 }
 `;
@@ -84,6 +118,10 @@ export class WebGLVideoRenderer {
   // Uniform locations
   private u_matrix: WebGLUniformLocation | null;
   private u_opacity: WebGLUniformLocation | null;
+  private u_brightness: WebGLUniformLocation | null;
+  private u_contrast: WebGLUniformLocation | null;
+  private u_saturation: WebGLUniformLocation | null;
+  private u_blur: WebGLUniformLocation | null;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.width = width;
@@ -112,6 +150,10 @@ export class WebGLVideoRenderer {
     // Get uniform locations
     this.u_matrix = gl.getUniformLocation(program, 'u_matrix');
     this.u_opacity = gl.getUniformLocation(program, 'u_opacity');
+    this.u_brightness = gl.getUniformLocation(program, 'u_brightness');
+    this.u_contrast = gl.getUniformLocation(program, 'u_contrast');
+    this.u_saturation = gl.getUniformLocation(program, 'u_saturation');
+    this.u_blur = gl.getUniformLocation(program, 'u_blur');
 
     // Create texture
     const texture = gl.createTexture();
@@ -206,7 +248,17 @@ export class WebGLVideoRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  render(video: HTMLVideoElement, transform: Transform, opacity: number): void {
+  render(
+    video: HTMLVideoElement,
+    transform: Transform,
+    opacity: number,
+    effects?: {
+      brightness?: number;
+      contrast?: number;
+      saturation?: number;
+      blur?: number;
+    }
+  ): void {
     const gl = this.gl;
 
     // Clear the canvas
@@ -224,10 +276,16 @@ export class WebGLVideoRenderer {
     // Use program
     gl.useProgram(this.program);
 
-    // Set uniforms
+    // Set transform uniforms
     const matrix = this.createTransformMatrix(transform);
     gl.uniformMatrix3fv(this.u_matrix, false, matrix);
     gl.uniform1f(this.u_opacity, opacity);
+
+    // Set effect uniforms (normalized to -1 to 1 or 0 to 20 range)
+    gl.uniform1f(this.u_brightness, (effects?.brightness ?? 0) / 100);
+    gl.uniform1f(this.u_contrast, (effects?.contrast ?? 0) / 100);
+    gl.uniform1f(this.u_saturation, (effects?.saturation ?? 0) / 100);
+    gl.uniform1f(this.u_blur, effects?.blur ?? 0);
 
     // Bind VAO and draw
     gl.bindVertexArray(this.vao);

@@ -4,9 +4,10 @@ import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export';
-import type { Segment } from '@/lib/types';
+import type { Segment, Effect, ColorGradeProperties, BlurProperties, CaptionProperties } from '@/lib/types';
 import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
+import CaptionOverlay from './CaptionOverlay';
 
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,7 +18,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const lastTimeRef = useRef<number>(0);
 
   const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
-  const { getActiveClip, getSegment, editData, updateSegment } = useEditor();
+  const { getActiveClip, getActiveEffects, getSegment, editData, updateSegment } = useEditor();
 
   const width = 540;
   const height = 960;
@@ -200,12 +201,34 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         return; // Don't render this frame, wait for seek to complete
       }
 
-      // Render the current frame
-      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0);
+      // Get active effects and extract visual effect parameters
+      const activeEffects = getActiveEffects(currentTime);
+      const effectParams = {
+        brightness: 0,
+        contrast: 0,
+        saturation: 0,
+        blur: 0,
+      };
+
+      // Combine effects (additive for color grading)
+      activeEffects.forEach((effect: Effect) => {
+        if (effect.type === 'colorGrade') {
+          const props = effect.properties as ColorGradeProperties;
+          effectParams.brightness += props.brightness ?? 0;
+          effectParams.contrast += props.contrast ?? 0;
+          effectParams.saturation += props.saturation ?? 0;
+        } else if (effect.type === 'blur') {
+          const props = effect.properties as BlurProperties;
+          effectParams.blur = Math.max(effectParams.blur, props.strength ?? 0);
+        }
+      });
+
+      // Render the current frame with effects
+      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0, effectParams);
     } else {
       renderer.clear();
     }
-  }, [currentTime, isPlaying, getActiveClip, getSegment]);
+  }, [currentTime, isPlaying, getActiveClip, getActiveEffects, getSegment]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
@@ -419,15 +442,32 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [renderFrame]);
 
+  // Get active caption effects for rendering
+  const activeEffects = getActiveEffects(currentTime);
+  const captionEffects = activeEffects.filter((effect: Effect) => effect.type === 'caption');
+
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-[#0a0a0a] rounded-lg overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        className="max-w-full max-h-full rounded"
-        style={{ aspectRatio: '9/16' }}
-      />
+      <div className="relative" style={{ aspectRatio: '9/16', maxWidth: '100%', maxHeight: '100%' }}>
+        <canvas
+          ref={canvasRef}
+          width={width}
+          height={height}
+          className="w-full h-full rounded"
+        />
+        {/* Render caption overlays */}
+        {captionEffects.map((effect: Effect) => {
+          const duration = effect.timelineEnd - effect.timelineStart;
+          const progress = (currentTime - effect.timelineStart) / duration;
+          return (
+            <CaptionOverlay
+              key={effect.id}
+              caption={effect.properties as CaptionProperties}
+              progress={progress}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 });
