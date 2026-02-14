@@ -1,0 +1,40 @@
+# Node / JS
+*/node_modules/
+frontend/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+next-env.d.ts
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.svelte-kit/
+.cache/
+
+# Env (Node)
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.Python
+
+# Virtualenvs
+.venv/
+venv/
+ENV/
+env/
+
+# OS / tooling
+.DS_Store
+
