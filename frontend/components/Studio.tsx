@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
 import { EditorProvider, useEditor } from '@/contexts/EditorContext';
+import { TranscriptProvider } from '@/contexts/TranscriptContext';
 import { usePlayer } from '@/contexts/PlayerContext';
-import SegmentDisplay from './SegmentDisplay';
+import SegmentDisplay from './Transcript';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import AIInput from './ai/AIInput';
@@ -69,7 +70,9 @@ export default function Studio() {
   return (
     <PlayerProvider>
       <EditorProvider>
-        <StudioContent />
+        <TranscriptProvider>
+          <StudioContent />
+        </TranscriptProvider>
       </EditorProvider>
     </PlayerProvider>
   );

@@ -1,65 +1,41 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { usePlayer } from "@/contexts/PlayerContext";
-import transcriptData from "@/lib/mockTranscript2.json";
-
-type Word = {
-  text: string;
-  start: number;
-  end: number;
-};
-
-type Segment = {
-  id: number;
-  type: "video" | "b-roll" | "silence";
-  text: string;
-  words: Word[];
-  startTime: number;
-  endTime: number;
-  sourceVideo: string;
-  bRollFor?: number;
-};
-
-// Convert new transcript format (milliseconds) to internal format (seconds)
-const convertTranscript = (): Segment[] => {
-  return transcriptData.segments.map((segment, index) => {
-    // Find words that belong to this segment
-    const segmentWords = transcriptData.words.filter(
-      (word) => word.start >= segment.start && word.end <= segment.end
-    );
-
-    return {
-      id: index + 1,
-      type: "video" as const,
-      text: segment.text,
-      words: segmentWords.map((word) => ({
-        text: word.text,
-        start: word.start / 1000, // Convert ms to seconds
-        end: word.end / 1000,
-      })),
-      startTime: segment.start / 1000, // Convert ms to seconds
-      endTime: segment.end / 1000,
-      sourceVideo: "main.mp4",
-    };
-  });
-};
+import { useTranscript, type Segment } from "@/contexts/TranscriptContext";
 
 export default function SegmentDisplay() {
   const { currentTime, seek } = usePlayer();
-  const initialSegments = useMemo(() => convertTranscript(), []);
-  const [segments, setSegments] = useState(initialSegments);
-  const [selectedWord, setSelectedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
-  const [selectedWords, setSelectedWords] = useState<Array<{ segmentId: number; wordIndex: number }>>([]);
-  const [activeSegmentId, setActiveSegmentId] = useState<number | null>(null);
+  const { segmentsById, segmentOrder, deleteWord, moveWord, reorderSegments } = useTranscript();
+
+  // Derive segments array from context
+  const segments = useMemo(
+    () => segmentOrder.map(id => segmentsById[id]),
+    [segmentOrder, segmentsById]
+  );
+
+  const [selectedWord, setSelectedWord] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+  const [selectedWords, setSelectedWords] = useState<Array<{ segmentId: string; wordIndex: number }>>([]);
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [isSwapMode, setIsSwapMode] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const [draggedWord, setDraggedWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
-  const [dragOverWord, setDragOverWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
-  const [hoveredWord, setHoveredWord] = useState<{ segmentId: number; wordIndex: number } | null>(null);
-  const [hoveredSegmentId, setHoveredSegmentId] = useState<number | null>(null);
-  const [selectionStart, setSelectionStart] = useState<{ segmentId: number; wordIndex: number } | null>(null);
+  const [draggedWord, setDraggedWord] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+  const [dragOverWord, setDragOverWord] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+  const [hoveredWord, setHoveredWord] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+  const [hoveredSegmentId, setHoveredSegmentId] = useState<string | null>(null);
+  const [selectionStart, setSelectionStart] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+
+  // React to transcript changes - reset selections if segment no longer exists
+  useEffect(() => {
+    if (selectedWord && !segmentsById[selectedWord.segmentId]) {
+      setSelectedWord(null);
+      setActiveSegmentId(null);
+    }
+    if (selectedWords.length > 0) {
+      setSelectedWords(prev => prev.filter(sw => segmentsById[sw.segmentId]));
+    }
+  }, [segmentsById, selectedWord, selectedWords.length]);
 
   // Find the currently playing word based on timeline position
   const activeTimelineWord = useMemo(() => {
@@ -80,36 +56,7 @@ export default function SegmentDisplay() {
 
       // Delete multiple words if selected
       if (selectedWords.length > 0) {
-        // Group selected words by segment
-        const wordsBySegment = new Map<number, Set<number>>();
-        for (const sw of selectedWords) {
-          if (!wordsBySegment.has(sw.segmentId)) {
-            wordsBySegment.set(sw.segmentId, new Set());
-          }
-          wordsBySegment.get(sw.segmentId)!.add(sw.wordIndex);
-        }
-
-        // Remove selected words from their segments
-        let newSegments = segments.map(segment => {
-          const indicesToRemove = wordsBySegment.get(segment.id);
-          if (indicesToRemove && indicesToRemove.size > 0) {
-            const remainingWords = segment.words.filter((_, idx) => !indicesToRemove.has(idx));
-            if (remainingWords.length === 0) {
-              return null; // Mark for removal
-            }
-            return {
-              ...segment,
-              words: remainingWords,
-              text: remainingWords.map(w => w.text).join(" "),
-              startTime: remainingWords[0].start,
-              endTime: remainingWords[remainingWords.length - 1].end,
-            };
-          }
-          return segment;
-        }).filter((seg): seg is Segment => seg !== null);
-
-        // No merging after deletion
-        setSegments(newSegments);
+        deleteMultipleWords(selectedWords);
         setSelectedWords([]);
         setSelectedWord(null);
         setActiveSegmentId(null);
@@ -118,62 +65,56 @@ export default function SegmentDisplay() {
 
       // Delete single word
       if (selectedWord) {
-        const segmentIndex = segments.findIndex(seg => seg.id === selectedWord.segmentId);
-        const segment = segments[segmentIndex];
+        const segment = segmentsById[selectedWord.segmentId];
         if (!segment) return;
 
-        const newWords = [...segment.words];
-        newWords.splice(selectedWord.wordIndex, 1);
+        // Delete the word using context action
+        deleteWord(selectedWord.segmentId, selectedWord.wordIndex);
 
         // Determine next word to select
-        let nextSegmentId: number;
+        const segmentIndex = segmentOrder.indexOf(selectedWord.segmentId);
+        const updatedSegment = { ...segment, words: segment.words.filter((_, i) => i !== selectedWord.wordIndex) };
+
+        let nextSegmentId: string;
         let nextWordIndex: number;
 
-        if (newWords.length > 0) {
-          // Segment still has words, update it
+        if (updatedSegment.words.length > 0) {
           nextSegmentId = selectedWord.segmentId;
           nextWordIndex = Math.max(0, selectedWord.wordIndex - 1);
-
-          const newText = newWords.map(w => w.text).join(" ");
-          setSegments(segments.map(seg =>
-            seg.id === selectedWord.segmentId ? { ...seg, words: newWords, text: newText } : seg
-          ));
-
-          setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
-          setActiveSegmentId(nextSegmentId);
-        } else {
-          // Segment is now empty, remove it entirely
-          const newSegments = segments.filter(seg => seg.id !== selectedWord.segmentId);
-
-          // Determine next word to select
-          if (segmentIndex > 0 && newSegments[segmentIndex - 1]) {
-            const prevSegment = newSegments[segmentIndex - 1];
-            nextSegmentId = prevSegment.id;
-            nextWordIndex = prevSegment.words.length - 1;
-            setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
+        } else if (segmentIndex > 0) {
+          const prevSegmentId = segmentOrder[segmentIndex - 1];
+          const prevSegment = segmentsById[prevSegmentId];
+          nextSegmentId = prevSegmentId;
+          nextWordIndex = prevSegment.words.length - 1;
+        } else if (segmentOrder.length > 1) {
+          // Check if there's a next segment after deletion
+          const nextSegmentId = segmentOrder[segmentIndex + 1];
+          if (nextSegmentId && segmentsById[nextSegmentId]) {
+            setSelectedWord({ segmentId: nextSegmentId, wordIndex: 0 });
             setActiveSegmentId(nextSegmentId);
-          } else if (newSegments.length > 0 && newSegments[0]) {
-            const nextSegment = newSegments[0];
-            nextSegmentId = nextSegment.id;
-            nextWordIndex = 0;
-            setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
-            setActiveSegmentId(nextSegmentId);
+            return;
           } else {
             setSelectedWord(null);
             setActiveSegmentId(null);
+            return;
           }
-
-          setSegments(newSegments);
+        } else {
+          setSelectedWord(null);
+          setActiveSegmentId(null);
+          return;
         }
+
+        setSelectedWord({ segmentId: nextSegmentId, wordIndex: nextWordIndex });
+        setActiveSegmentId(nextSegmentId);
       }
     }
   };
 
-  const handleWordClick = (e: React.MouseEvent, segmentId: number, wordIndex: number) => {
+  const handleWordClick = (e: React.MouseEvent, segmentId: string, wordIndex: number) => {
     e.stopPropagation();
 
     // Seek to word's start time to sync with timeline
-    const segment = segments.find(s => s.id === segmentId);
+    const segment = segmentsById[segmentId];
     if (segment && segment.words[wordIndex]) {
       seek(segment.words[wordIndex].start);
     }
@@ -181,7 +122,7 @@ export default function SegmentDisplay() {
     // Shift-click to select range across segments
     if (e.shiftKey && selectionStart) {
       // Build a flat list of all word positions
-      const allWordPositions: Array<{ segmentId: number; wordIndex: number }> = [];
+      const allWordPositions: Array<{ segmentId: string; wordIndex: number }> = [];
       for (const segment of segments) {
         for (let wIdx = 0; wIdx < segment.words.length; wIdx++) {
           allWordPositions.push({ segmentId: segment.id, wordIndex: wIdx });
@@ -215,7 +156,7 @@ export default function SegmentDisplay() {
     setActiveSegmentId(segmentId);
   };
 
-  const handleWordDragStart = (_e: React.DragEvent, segmentId: number, wordIndex: number) => {
+  const handleWordDragStart = (_e: React.DragEvent, segmentId: string, wordIndex: number) => {
     // If there are multiple words selected and we're dragging one of them, drag all of them
     const isInSelection = selectedWords.some(w => w.segmentId === segmentId && w.wordIndex === wordIndex);
 
@@ -229,7 +170,7 @@ export default function SegmentDisplay() {
     }
   };
 
-  const handleWordDragOver = (e: React.DragEvent, segmentId: number, wordIndex: number) => {
+  const handleWordDragOver = (e: React.DragEvent, segmentId: string, wordIndex: number) => {
     e.preventDefault();
     setDragOverWord({ segmentId, wordIndex });
   };
@@ -238,17 +179,25 @@ export default function SegmentDisplay() {
     setDragOverWord(null);
   };
 
-  const handleMultiWordDrop = (targetSegmentId: number, targetWordIndex: number) => {
+  const handleMultiWordDrop = (targetSegmentId: string, targetWordIndex: number) => {
+    // TODO: Implement multi-word drop with context actions
+    // For now, multi-word drag/drop is disabled
+    console.warn('Multi-word drop not yet implemented with TranscriptContext');
+    setSelectedWords([]);
+    return;
+
+    // LEGACY CODE BELOW - needs refactoring to use context
+    /*
     if (selectedWords.length === 0) return;
 
     let newSegments = [...segments];
-    let nextId = Math.max(...segments.map(s => s.id)) + 1;
+    let nextId = Math.max(...Object.keys(segmentsById).map(k => parseInt(k.split('-')[1]) || 0)) + 1;
 
     // Group selected words by their original segment to preserve segment boundaries
-    const wordsByOriginalSegment = new Map<number, Array<{ word: Word; sourceSegment: Segment }>>();
+    const wordsByOriginalSegment = new Map<string, Array<{ word: Word; sourceSegment: Segment }>>();
 
     for (const selectedWord of selectedWords) {
-      const seg = newSegments.find(s => s.id === selectedWord.segmentId);
+      const seg = segmentsById[selectedWord.segmentId];
       if (seg && seg.words[selectedWord.wordIndex]) {
         if (!wordsByOriginalSegment.has(seg.id)) {
           wordsByOriginalSegment.set(seg.id, []);
@@ -261,13 +210,14 @@ export default function SegmentDisplay() {
     }
 
     // Group selected words by segment for efficient removal
-    const wordsBySegment = new Map<number, number[]>();
+    const wordsBySegment = new Map<string, number[]>();
     for (const sw of selectedWords) {
       if (!wordsBySegment.has(sw.segmentId)) {
         wordsBySegment.set(sw.segmentId, []);
       }
       wordsBySegment.get(sw.segmentId)!.push(sw.wordIndex);
     }
+    */
 
     // Sort indices for each segment
     for (const [segId, indices] of wordsBySegment.entries()) {
@@ -401,7 +351,7 @@ export default function SegmentDisplay() {
     setDragOverWord(null);
   };
 
-  const handleWordDrop = (e: React.DragEvent, targetSegmentId: number, targetWordIndex: number) => {
+  const handleWordDrop = (e: React.DragEvent, targetSegmentId: string, targetWordIndex: number) => {
     e.preventDefault();
 
     // Handle multi-word drag
@@ -412,205 +362,8 @@ export default function SegmentDisplay() {
 
     if (!draggedWord) return;
 
-    // Don't do anything if dropping in same position
-    if (draggedWord.segmentId === targetSegmentId && draggedWord.wordIndex === targetWordIndex) {
-      setDraggedWord(null);
-      setDragOverWord(null);
-      return;
-    }
-
-    let newSegments = [...segments];
-    let nextId = Math.max(...segments.map(s => s.id)) + 1;
-
-    // Find source and target segments
-    const sourceSegIndex = newSegments.findIndex(s => s.id === draggedWord.segmentId);
-    const targetSegIndex = newSegments.findIndex(s => s.id === targetSegmentId);
-
-    if (sourceSegIndex === -1 || targetSegIndex === -1) return;
-
-    const sourceSegment = newSegments[sourceSegIndex];
-    const targetSegment = newSegments[targetSegIndex];
-
-    // Get the word being moved
-    const wordToMove = sourceSegment.words[draggedWord.wordIndex];
-
-    // Special case: moving within the same segment
-    if (draggedWord.segmentId === targetSegmentId) {
-      const words = [...sourceSegment.words];
-      // Remove the word from its original position
-      words.splice(draggedWord.wordIndex, 1);
-      // Adjust target index if necessary
-      const adjustedTargetIndex = draggedWord.wordIndex < targetWordIndex ? targetWordIndex - 1 : targetWordIndex;
-      // Insert at new position
-      words.splice(adjustedTargetIndex, 0, wordToMove);
-
-      newSegments[sourceSegIndex] = {
-        ...sourceSegment,
-        words,
-        text: words.map(w => w.text).join(" "),
-        startTime: words[0].start,
-        endTime: words[words.length - 1].end,
-      };
-
-      // Don't merge - keep segments as they are
-      setSegments(newSegments);
-      setSelectedWord({ segmentId: targetSegmentId, wordIndex: adjustedTargetIndex });
-      setActiveSegmentId(targetSegmentId);
-      setDraggedWord(null);
-      setDragOverWord(null);
-      return;
-    }
-
-    // Split source segment into segments (before moved word, after moved word)
-    const sourceBeforeWords = sourceSegment.words.slice(0, draggedWord.wordIndex);
-    const sourceAfterWords = sourceSegment.words.slice(draggedWord.wordIndex + 1);
-
-    // Split target segment (before drop position, after drop position)
-    const targetBeforeWords = targetSegment.words.slice(0, targetWordIndex);
-    const targetAfterWords = targetSegment.words.slice(targetWordIndex);
-
-    // Create new segments to replace the old ones
-    const replacementSegments: Segment[] = [];
-    let movedWordSegmentId: number | null = null;
-
-    // Process in order based on which comes first
-    const sourceFirst = sourceSegIndex < targetSegIndex;
-
-    if (sourceFirst) {
-      // Source segment splits
-      if (sourceBeforeWords.length > 0) {
-        replacementSegments.push({
-          ...sourceSegment,
-          id: nextId++,
-          words: sourceBeforeWords,
-          text: sourceBeforeWords.map(w => w.text).join(" "),
-          startTime: sourceBeforeWords[0].start,
-          endTime: sourceBeforeWords[sourceBeforeWords.length - 1].end,
-        });
-      }
-      if (sourceAfterWords.length > 0) {
-        replacementSegments.push({
-          ...sourceSegment,
-          id: nextId++,
-          words: sourceAfterWords,
-          text: sourceAfterWords.map(w => w.text).join(" "),
-          startTime: sourceAfterWords[0].start,
-          endTime: sourceAfterWords[sourceAfterWords.length - 1].end,
-        });
-      }
-
-      // Keep segments between source and target
-      for (let i = sourceSegIndex + 1; i < targetSegIndex; i++) {
-        replacementSegments.push(newSegments[i]);
-      }
-
-      // Target segment splits
-      if (targetBeforeWords.length > 0) {
-        replacementSegments.push({
-          ...targetSegment,
-          id: nextId++,
-          words: targetBeforeWords,
-          text: targetBeforeWords.map(w => w.text).join(" "),
-          startTime: targetBeforeWords[0].start,
-          endTime: targetBeforeWords[targetBeforeWords.length - 1].end,
-        });
-      }
-      // Moved word as its own segment
-      movedWordSegmentId = nextId;
-      replacementSegments.push({
-        ...sourceSegment,
-        id: nextId++,
-        words: [wordToMove],
-        text: wordToMove.text,
-        startTime: wordToMove.start,
-        endTime: wordToMove.end,
-      });
-      if (targetAfterWords.length > 0) {
-        replacementSegments.push({
-          ...targetSegment,
-          id: nextId++,
-          words: targetAfterWords,
-          text: targetAfterWords.map(w => w.text).join(" "),
-          startTime: targetAfterWords[0].start,
-          endTime: targetAfterWords[targetAfterWords.length - 1].end,
-        });
-      }
-
-      // Remove old segments and insert new ones
-      newSegments.splice(sourceSegIndex, targetSegIndex - sourceSegIndex + 1, ...replacementSegments);
-    } else {
-      // Target comes before source
-      // Target segment splits
-      if (targetBeforeWords.length > 0) {
-        replacementSegments.push({
-          ...targetSegment,
-          id: nextId++,
-          words: targetBeforeWords,
-          text: targetBeforeWords.map(w => w.text).join(" "),
-          startTime: targetBeforeWords[0].start,
-          endTime: targetBeforeWords[targetBeforeWords.length - 1].end,
-        });
-      }
-      // Moved word as its own segment
-      movedWordSegmentId = nextId;
-      replacementSegments.push({
-        ...sourceSegment,
-        id: nextId++,
-        words: [wordToMove],
-        text: wordToMove.text,
-        startTime: wordToMove.start,
-        endTime: wordToMove.end,
-      });
-      if (targetAfterWords.length > 0) {
-        replacementSegments.push({
-          ...targetSegment,
-          id: nextId++,
-          words: targetAfterWords,
-          text: targetAfterWords.map(w => w.text).join(" "),
-          startTime: targetAfterWords[0].start,
-          endTime: targetAfterWords[targetAfterWords.length - 1].end,
-        });
-      }
-
-      // Keep segments between target and source
-      for (let i = targetSegIndex + 1; i < sourceSegIndex; i++) {
-        replacementSegments.push(newSegments[i]);
-      }
-
-      // Source segment splits
-      if (sourceBeforeWords.length > 0) {
-        replacementSegments.push({
-          ...sourceSegment,
-          id: nextId++,
-          words: sourceBeforeWords,
-          text: sourceBeforeWords.map(w => w.text).join(" "),
-          startTime: sourceBeforeWords[0].start,
-          endTime: sourceBeforeWords[sourceBeforeWords.length - 1].end,
-        });
-      }
-      if (sourceAfterWords.length > 0) {
-        replacementSegments.push({
-          ...sourceSegment,
-          id: nextId++,
-          words: sourceAfterWords,
-          text: sourceAfterWords.map(w => w.text).join(" "),
-          startTime: sourceAfterWords[0].start,
-          endTime: sourceAfterWords[sourceAfterWords.length - 1].end,
-        });
-      }
-
-      // Remove old segments and insert new ones
-      newSegments.splice(targetSegIndex, sourceSegIndex - targetSegIndex + 1, ...replacementSegments);
-    }
-
-    // No merging for single word drops
-    setSegments(newSegments);
-
-    // Select the moved word in its new segment
-    if (movedWordSegmentId !== null) {
-      setSelectedWord({ segmentId: movedWordSegmentId, wordIndex: 0 });
-      setActiveSegmentId(movedWordSegmentId);
-    }
+    // Use context action to move the word
+    moveWord(draggedWord.segmentId, draggedWord.wordIndex, targetSegmentId, targetWordIndex);
 
     setDraggedWord(null);
     setDragOverWord(null);
@@ -639,11 +392,11 @@ export default function SegmentDisplay() {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === dropIndex) return;
 
-    const newSegments = [...segments];
-    const [draggedItem] = newSegments.splice(draggedIndex, 1);
-    newSegments.splice(dropIndex, 0, draggedItem);
+    const newOrder = [...segmentOrder];
+    const [draggedId] = newOrder.splice(draggedIndex, 1);
+    newOrder.splice(dropIndex, 0, draggedId);
 
-    setSegments(newSegments);
+    reorderSegments(newOrder);
     setDraggedIndex(null);
     setDragOverIndex(null);
   };
