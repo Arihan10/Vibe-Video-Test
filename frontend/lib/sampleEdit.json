@@ -1,0 +1,67 @@
+{
+  "duration": 100,
+  "layers": [
+    {
+      "id": "Video",
+      "zIndex": 1,
+      "clips": [
+        {
+          "id": "Intro",
+          "src": "/placeholder-video.mp4",
+          "sourceStart": 0,
+          "sourceEnd": 20,
+          "timelineStart": 0,
+          "timelineEnd": 20,
+          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "opacity": 1.0
+        },
+        {
+          "id": "Main Content",
+          "src": "/placeholder-video.mp4",
+          "sourceStart": 20,
+          "sourceEnd": 60,
+          "timelineStart": 20,
+          "timelineEnd": 60,
+          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "opacity": 1.0
+        },
+        {
+          "id": "Demo",
+          "src": "/placeholder-video.mp4",
+          "sourceStart": 60,
+          "sourceEnd": 80,
+          "timelineStart": 60,
+          "timelineEnd": 80,
+          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "opacity": 1.0
+        },
+        {
+          "id": "Conclusion",
+          "src": "/placeholder-video.mp4",
+          "sourceStart": 80,
+          "sourceEnd": 100,
+          "timelineStart": 80,
+          "timelineEnd": 100,
+          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "Audio",
+      "zIndex": 0,
+      "clips": [
+        {
+          "id": "Background Music",
+          "src": "/placeholder-audio.mp3",
+          "sourceStart": 0,
+          "sourceEnd": 100,
+          "timelineStart": 0,
+          "timelineEnd": 100,
+          "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0 },
+          "opacity": 1.0
+        }
+      ]
+    }
+  ]
+}

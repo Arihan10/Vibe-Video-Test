@@ -1,57 +1,62 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { INITIAL_TIMELINE_DATA } from "@/lib/data";
-import VideoUpload from "./VideoUpload";
-
-const VIDEO_SIZE = {
-  width: 720,
-  height: 1280,
-};
+import React, { useState } from 'react';
+import { PlayerProvider } from '@/contexts/PlayerContext';
+import { EditorProvider } from '@/contexts/EditorContext';
+import TranscriptPanel from './transcript/TranscriptPanel';
+import VideoPreview from './VideoPreview';
+import AIAssistant from './ai/AIAssistant';
+import AIInput from './ai/AIInput';
+import SuggestionsPanel from './suggestions/SuggestionsPanel';
+import ActionToolbar from './toolbar/ActionToolbar';
+import Timeline from './timeline/Timeline';
+import VideoUpload from './VideoUpload';
 
 export default function Studio() {
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(true);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   return (
-    <>
-      <div className="flex flex-col items-center justify-center min-h-screen p-8">
-        <h1 className="text-3xl font-bold mb-4">Video Editor Studio</h1>
-        <p className="text-gray-600 mb-8">
-          Custom video editor implementation coming soon
-        </p>
+    <PlayerProvider>
+      <EditorProvider>
+        <div className="flex flex-col h-screen bg-[#0a0a0a] overflow-hidden"> 
 
-        <div className="border border-gray-300 rounded-lg p-4 max-w-2xl">
-          <h2 className="text-xl font-semibold mb-2">Current Configuration</h2>
-          <p className="text-sm text-gray-700">
-            Video Size: {VIDEO_SIZE.width}x{VIDEO_SIZE.height}
-          </p>
-          <p className="text-sm text-gray-700 mt-2">
-            Timeline Tracks: {INITIAL_TIMELINE_DATA.tracks.length}
-          </p>
-          <p className="text-sm text-gray-700">
-            Total Elements: {INITIAL_TIMELINE_DATA.tracks.reduce((acc, track) => acc + track.elements.length, 0)}
-          </p>
+          {/* Main content area */}
+          <div className="flex-1 flex overflow-hidden">
+            {/* Left: Transcript panel */}
+            <TranscriptPanel />
+
+            {/* Center: Video preview and AI input */}
+            <div className="flex-1 flex flex-col min-w-0">
+              {/* Video preview */}
+              <div className="flex-1 flex items-center justify-center p-8">
+                <div className="w-full max-w-lg">
+                  <VideoPreview />
+                </div>
+              </div>
+
+              {/* AI input at bottom of center column */}
+              <AIInput />
+            </div>
+
+            {/* Right: AI Assistant and Suggestions */}
+            <div className="w-72 flex flex-col h-100 gap-4 p-4 bg-[#0a0a0a]">
+              <AIAssistant />
+            </div>
+          </div>
+
+          {/* Bottom: Timeline */}
+          <Timeline />
+
+          {/* Upload Modal */}
+          <VideoUpload
+            endpoint="/api/v1/videos"
+            maxFiles={10}
+            maxSizeMB={500}
+            isOpen={isUploadModalOpen}
+            onClose={() => setIsUploadModalOpen(false)}
+          />
         </div>
-
-        <div className="mt-8 text-sm text-gray-500">
-          See TWICK_STUDIO_REMOVAL.md for implementation details
-        </div>
-
-        <button
-          onClick={() => setIsUploadModalOpen(true)}
-          className="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-        >
-          Upload Video
-        </button>
-      </div>
-
-      <VideoUpload
-        endpoint="/api/v1/videos"
-        maxFiles={10}
-        maxSizeMB={500}
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-      />
-    </>
+      </EditorProvider>
+    </PlayerProvider>
   );
 }

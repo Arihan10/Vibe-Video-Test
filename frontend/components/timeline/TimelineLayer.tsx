@@ -1,0 +1,51 @@
+'use client';
+
+import React from 'react';
+import type { Layer } from '@/lib/types';
+import TimelineClip from './TimelineClip';
+
+interface TimelineLayerProps {
+  layer: Layer;
+  duration: number;
+  currentTime: number;
+  selectedClipId: string | null;
+  onClipClick: (clipId: string) => void;
+}
+
+export default function TimelineLayer({
+  layer,
+  duration,
+  currentTime,
+  selectedClipId,
+  onClipClick,
+}: TimelineLayerProps) {
+  return (
+    <div className="flex border-b border-gray-700">
+      <div className="w-24 flex-shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
+        <div className="flex items-center gap-2">
+          {layer.id === 'Video' ? (
+            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          ) : (
+            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15.536a5 5 0 001.414 1.414m2.828-9.9a9 9 0 012.828 2.828" />
+            </svg>
+          )}
+          <span className="text-sm text-gray-300">{layer.id}</span>
+        </div>
+      </div>
+      <div className="relative flex-1 h-12 bg-[#2a2a2a]">
+        {layer.clips.map((clip) => (
+          <TimelineClip
+            key={clip.id}
+            clip={clip}
+            duration={duration}
+            isActive={selectedClipId === clip.id}
+            onClick={() => onClipClick(clip.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

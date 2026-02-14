@@ -1,0 +1,76 @@
+'use client';
+
+import React from 'react';
+import { usePlayer } from '@/contexts/PlayerContext';
+
+function formatTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  const ms = Math.floor((seconds % 1) * 100);
+  return `${mins}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+}
+
+export default function TimelineHeader() {
+  const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
+
+  const handlePrevious = () => seek(Math.max(0, currentTime - 5));
+  const handleNext = () => seek(Math.min(duration, currentTime + 5));
+
+  return (
+    <div className="h-12 bg-[#1a1a1a] border-b border-gray-700 flex items-center px-4 gap-4">
+      <div className="flex items-center gap-2">
+        <button
+          onClick={handlePrevious}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors"
+          title="Previous (5s back)"
+        >
+          <svg className="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z" />
+          </svg>
+        </button>
+        <button
+          onClick={isPlaying ? pause : play}
+          className="w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 flex items-center justify-center transition-colors"
+          title={isPlaying ? 'Pause' : 'Play'}
+        >
+          {isPlaying ? (
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
+        </button>
+        <button
+          onClick={handleNext}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors"
+          title="Next (5s forward)"
+        >
+          <svg className="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+          </svg>
+        </button>
+      </div>
+      <div className="flex items-center gap-2 text-sm text-gray-300">
+        <span className="font-mono">{formatTime(currentTime)}</span>
+        <span className="text-gray-500">/</span>
+        <span className="font-mono text-gray-500">{formatTime(duration)}</span>
+      </div>
+      <div className="flex-1" />
+      <div className="flex items-center gap-2">
+        <button className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors" title="Zoom out">
+          <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+          </svg>
+        </button>
+        <button className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors" title="Zoom in">
+          <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
