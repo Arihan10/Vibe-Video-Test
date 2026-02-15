@@ -187,8 +187,17 @@ export async function processAudioTracks(
   const outputAudioFile = "audio_mix.aac";
   args.push("-y", outputAudioFile);
 
+  console.log('[Audio] Processing audio with', audioSegments.length, 'segments');
+  console.log('[Audio] FFmpeg command:', args.join(' '));
+
   // Execute FFmpeg
-  await ffmpeg.exec(args);
+  try {
+    await ffmpeg.exec(args);
+    console.log('[Audio] Audio processing complete:', outputAudioFile);
+  } catch (error) {
+    console.error('[Audio] Audio processing failed:', error);
+    throw error;
+  }
 
   return outputAudioFile;
 }
@@ -207,13 +216,33 @@ export async function combineVideoAndAudio(
   audioFile: string,
   outputFile: string
 ): Promise<void> {
-  await ffmpeg.exec([
-    "-i", videoFile,
-    "-i", audioFile,
-    "-c:v", "copy",
-    "-c:a", "aac",
-    "-strict", "experimental",
-    "-y",
-    outputFile,
-  ]);
+  console.log('[Audio] Combining video and audio:', { videoFile, audioFile, outputFile });
+
+  try {
+    await ffmpeg.exec([
+      "-i", videoFile,
+      "-i", audioFile,
+      "-c:v", "copy",
+      "-c:a", "aac",
+      "-strict", "experimental",
+      "-y",
+      outputFile,
+    ]);
+    console.log('[Audio] Video and audio combined successfully');
+
+    // Verify the output file was created
+    try {
+      const files = await ffmpeg.listDir('/');
+      const outputExists = files.some(f => f.name === outputFile);
+      console.log('[Audio] Output file exists:', outputExists);
+      if (!outputExists) {
+        console.error('[Audio] Available files:', files.map(f => f.name).join(', '));
+      }
+    } catch (e) {
+      console.warn('[Audio] Could not verify output file:', e);
+    }
+  } catch (error) {
+    console.error('[Audio] Failed to combine video and audio:', error);
+    throw error;
+  }
 }

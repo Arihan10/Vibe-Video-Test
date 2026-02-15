@@ -14,14 +14,30 @@ export default function EffectsDropdown() {
   const { currentTime } = usePlayer();
 
   const allEffects = getAllEffects();
-  const filteredEffects = allEffects.filter(effect =>
-    effect.name.toLowerCase().includes(search.toLowerCase()) ||
-    effect.category.toLowerCase().includes(search.toLowerCase())
-  );
 
   // Get effects layers only
   const effectsLayers = editData.layers.filter(layer => layer.type === 'effects');
   const hasEffectsLayers = effectsLayers.length > 0;
+
+  // Get the target layer (first effects layer or selected layer)
+  const targetLayer = selectedLayerId
+    ? editData.layers.find(l => l.id === selectedLayerId && l.type === 'effects')
+    : effectsLayers[0];
+
+  const isCaptionsOnlyLayer = targetLayer?.captionsOnly ?? false;
+
+  // Filter effects based on search and captions-only restriction
+  const filteredEffects = allEffects.filter(effect => {
+    const matchesSearch = effect.name.toLowerCase().includes(search.toLowerCase()) ||
+      effect.category.toLowerCase().includes(search.toLowerCase());
+
+    // If target layer is captions-only, only show caption effects
+    if (isCaptionsOnlyLayer) {
+      return matchesSearch && effect.type === 'caption';
+    }
+
+    return matchesSearch;
+  });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -45,8 +61,17 @@ export default function EffectsDropdown() {
     const effectDef = allEffects.find(e => e.type === effectType);
     if (!effectDef) return;
 
-    // Use provided layer or default to first effects layer
-    const targetLayerId = layerId || effectsLayers[0]?.id;
+    // Use provided layer, or selected layer if it's an effects layer, or default to first effects layer
+    let targetLayerId = layerId;
+    if (!targetLayerId && selectedLayerId) {
+      const selectedLayer = editData.layers.find(l => l.id === selectedLayerId);
+      if (selectedLayer?.type === 'effects') {
+        targetLayerId = selectedLayerId;
+      }
+    }
+    if (!targetLayerId) {
+      targetLayerId = effectsLayers[0]?.id;
+    }
     if (!targetLayerId) return;
 
     // Get start time from selected clip or current playhead time
@@ -106,6 +131,11 @@ export default function EffectsDropdown() {
         <div className="absolute top-full mt-1 left-0 w-72 bg-[#1a1a1a] border border-gray-700 rounded-lg shadow-xl z-50">
           {/* Search */}
           <div className="p-2 border-b border-gray-700">
+            {isCaptionsOnlyLayer && (
+              <div className="mb-2 px-2 py-1 bg-blue-600/20 border border-blue-600/40 rounded text-[10px] text-blue-300">
+                Captions Only - Other effects cannot be added to this layer
+              </div>
+            )}
             <input
               type="text"
               value={search}

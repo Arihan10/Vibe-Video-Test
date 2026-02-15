@@ -171,15 +171,19 @@ export async function exportVideo(
     // Step 3: Process audio if editData is provided
     let finalOutputFile = videoOnlyFile;
 
+    console.log('[Export] Step 3: Processing audio');
     if (editData) {
       const audioSegments = extractAudioSegments(editData);
+      console.log('[Export] Found', audioSegments.length, 'audio segments');
 
       if (audioSegments.length > 0) {
         // Process audio tracks
         audioFile = await processAudioTracks(ffmpeg, audioSegments, duration);
+        console.log('[Export] Audio file created:', audioFile);
 
         if (audioFile) {
           // Combine video and audio
+          console.log('[Export] Combining video and audio...');
           await combineVideoAndAudio(
             ffmpeg,
             videoOnlyFile,
@@ -187,8 +191,13 @@ export async function exportVideo(
             outputFileName
           );
           finalOutputFile = outputFileName;
+          console.log('[Export] Final output file set to:', finalOutputFile);
         }
+      } else {
+        console.log('[Export] No audio segments, using video-only file');
       }
+    } else {
+      console.log('[Export] No editData provided, using video-only file');
     }
 
     onProgress?.(0.95);
@@ -200,6 +209,14 @@ export async function exportVideo(
 
     console.log('[Export] Step 4: Reading output file:', finalOutputFile);
 
+    // Debug: List all files in FFmpeg filesystem
+    try {
+      const files = await ffmpeg.listDir('/');
+      console.log('[Export] Files in FFmpeg FS:', files.map(f => f.name).join(', '));
+    } catch (e) {
+      console.warn('[Export] Could not list FFmpeg FS:', e);
+    }
+
     // Step 4: Read the output file
     let outputData;
     try {
@@ -208,6 +225,15 @@ export async function exportVideo(
         outputData instanceof Uint8Array ? outputData.length : 'unknown');
     } catch (error) {
       console.error('[Export] Failed to read output file:', finalOutputFile, error);
+
+      // Try to get more info about what files exist
+      try {
+        const allFiles = await ffmpeg.listDir('/');
+        console.error('[Export] Available files:', allFiles.map(f => `${f.name} (${f.isDir ? 'dir' : 'file'})`).join(', '));
+      } catch (listError) {
+        console.error('[Export] Could not list files:', listError);
+      }
+
       throw new Error(`Failed to read output file '${finalOutputFile}': ${error}`);
     }
 
