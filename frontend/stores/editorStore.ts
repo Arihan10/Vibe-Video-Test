@@ -274,7 +274,6 @@ export const useEditorStore = create<EditorState>()(
           }
 
           // Different segments - for now just move the word without splitting
-          // TODO: Implement full split logic if needed
           const newFromWords = fromSegment.words.filter((_, i) => i !== fromWordIndex);
           const newToWords = [...toSegment.words];
           newToWords.splice(toWordIndex, 0, word);
