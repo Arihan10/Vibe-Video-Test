@@ -114,6 +114,8 @@ export async function exportVideo(
     await ffmpeg.exec([
       "-framerate",
       fps.toString(),
+      "-start_number",
+      "1", // Frames start at 1, not 0
       "-i",
       framePattern,
       "-c:v",

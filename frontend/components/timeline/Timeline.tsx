@@ -79,6 +79,7 @@ export default function Timeline({ onUploadClick, onExportClick }: TimelineProps
   };
 
   const handleClipDrag = (layerId: string, clipId: string, newStart: number, newEnd: number) => {
+    console.log('🎯 Timeline.handleClipDrag called:', { layerId, clipId, newStart, newEnd });
     updateClip(layerId, clipId, {
       timelineStart: newStart,
       timelineEnd: newEnd,

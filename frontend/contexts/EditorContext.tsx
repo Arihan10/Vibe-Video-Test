@@ -150,6 +150,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const zustandClips = useEditorStore(state => state.clips);
   const zustandSegments = useEditorStore(state => state.segments);
   const zustandDuration = useEditorStore(state => state.duration);
+  const zustandUpdateClip = useEditorStore(state => state.updateClip);
 
   // Convert Zustand data to EditorContext format
   const [editData, setEditData] = useState<EditData>(() =>
@@ -166,10 +167,11 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
 
   // Update editData when Zustand store changes
   useEffect(() => {
-    console.log('📊 EditorContext syncing from Zustand store:', {
+    console.log('🔄🔄🔄 EditorContext syncing from Zustand store (THIS OVERWRITES LOCAL STATE):', {
       clips: zustandClips.length,
       segments: zustandSegments.length,
-      duration: zustandDuration
+      duration: zustandDuration,
+      firstClip: zustandClips[0],
     });
 
     // Convert Zustand data to EditData
@@ -187,6 +189,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      console.log('✅ EditorContext updated from Zustand');
       return newEditData;
     });
 
@@ -194,6 +197,21 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, [zustandClips, zustandSegments, zustandDuration]);
 
   const updateClip = useCallback((layerId: string, clipId: string, props: Partial<Clip>) => {
+    console.log('🔄 EditorContext.updateClip called:', { layerId, clipId, props });
+
+    // Update Zustand store if timeline positions changed
+    if (props.timelineStart !== undefined || props.timelineEnd !== undefined) {
+      console.log('📊 Updating Zustand store for clip:', clipId, {
+        timelineStart: props.timelineStart,
+        timelineEnd: props.timelineEnd,
+      });
+      zustandUpdateClip(clipId, {
+        timelineStart: props.timelineStart,
+        timelineEnd: props.timelineEnd,
+      });
+    }
+
+    // Also update local state for other properties (transform, opacity, etc.)
     setEditData((prevData) => ({
       ...prevData,
       layers: prevData.layers.map((layer) => {
@@ -207,7 +225,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     }));
-  }, []);
+  }, [zustandUpdateClip]);
 
   const renameClip = useCallback((layerId: string, oldId: string, newId: string) => {
     setEditData((prevData) => ({
@@ -433,8 +451,6 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const wrappedSetEditData = useCallback((data: EditData) => {
-    // Note: This is now a no-op or could sync back to Zustand if needed
-    console.warn('⚠️ setEditData called on EditorContext - this is read-only from timeline.json now');
     setEditData(data);
   }, []);
 

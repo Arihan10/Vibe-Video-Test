@@ -261,6 +261,7 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    console.log('👆 TimelineClip mouseDown:', { clipId: clip.id, button: e.button, isEditing, isResizing });
     if (e.button !== 0) return; // Only left click
     if (isEditing) return; // Don't drag while editing
     if (isResizing) return; // Don't drag while resizing
@@ -268,6 +269,7 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
     e.stopPropagation();
     onClick();
     setIsDragging(true);
+    console.log('🎬 Starting drag for clip:', clip.id);
 
     const startX = e.clientX;
     const startTime = clip.timelineStart;
@@ -287,6 +289,12 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
       setHasCollision(wouldCollide);
 
       const validPosition = findNearestValidPosition(targetStart);
+      console.log('🖱️ TimelineClip drag:', {
+        clipId: clip.id,
+        targetStart,
+        validPosition,
+        wouldCollide,
+      });
       onDrag(validPosition.start, validPosition.end);
     };
 

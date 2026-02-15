@@ -614,18 +614,32 @@ export const useEditorStore = create<EditorState>()(
       // UPDATE CLIP (Timeline changes)
       // ========================================================================
       updateClip: (clipId, updates) => {
+        console.log('📦 Zustand.updateClip called:', { clipId, updates });
         set((state) => {
           const clip = state.clips.find(c => c.id === clipId);
-          if (!clip) return state;
+          if (!clip) {
+            console.warn('⚠️ Clip not found:', clipId);
+            return state;
+          }
 
           const segment = state.segments.find(s => s.id === clip.segmentId);
-          if (!segment) return state;
+          if (!segment) {
+            console.warn('⚠️ Segment not found for clip:', clip.segmentId);
+            return state;
+          }
 
           const newStart = updates.timelineStart ?? clip.timelineStart;
           const newEnd = updates.timelineEnd ?? clip.timelineEnd;
           const newDuration = newEnd - newStart;
           const oldDuration = segment.endTime - segment.startTime;
           const scale = newDuration / oldDuration;
+
+          console.log('📦 Zustand updating clip position:', {
+            clipId,
+            oldPosition: { start: clip.timelineStart, end: clip.timelineEnd },
+            newPosition: { start: newStart, end: newEnd },
+            segmentId: segment.id,
+          });
 
           // Update clip
           const updatedClip: TimelineClip = {
@@ -649,6 +663,8 @@ export const useEditorStore = create<EditorState>()(
               };
             }),
           };
+
+          console.log('✅ Zustand update complete');
 
           return {
             ...state,
