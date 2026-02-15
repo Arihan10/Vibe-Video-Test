@@ -23,7 +23,13 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // Webpack configuration for FFmpeg.wasm
+  // Turbopack configuration (Next.js 16+ default)
+  turbopack: {
+    // Empty config to silence the webpack/turbopack warning
+    // FFmpeg.wasm works fine with Turbopack's defaults
+  },
+
+  // Webpack configuration for FFmpeg.wasm (fallback for --webpack flag)
   webpack: (config, { isServer }) => {
     // Don't bundle FFmpeg.wasm on the server
     if (isServer) {
