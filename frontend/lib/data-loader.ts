@@ -133,10 +133,17 @@ export function loadProjectData(): ProjectData {
       const overlayVideoFile = CLIP_TO_VIDEO_MAP[entry.overlay.file] || 'IMG_5243.MOV';
       const overlayVideoPath = `/videos/${overlayVideoFile}`;
       const overlayDuration = (entry.overlay.end - entry.overlay.start) / 1000;
-      const overlayTimelineStart = entry.overlay.at / 1000; // Absolute timeline position
+      // Fix: overlay.at is relative to parent clip's timeline start, not absolute
+      const overlayTimelineStart = currentTimelinePosition + (entry.overlay.at / 1000);
 
+      const brollClipId = `broll-${brollCounter}`;
+      const brollSegmentId = `broll-segment-${brollCounter}`;
+      brollCounter++;
+
+      // Create b-roll clip
       clips.push({
-        id: `broll-${brollCounter++}`,
+        id: brollClipId,
+        segmentId: brollSegmentId, // B-roll needs a segment for VideoPreview to render
         src: overlayVideoPath,
         sourceStart: entry.overlay.start / 1000,
         sourceEnd: entry.overlay.end / 1000,
@@ -144,6 +151,19 @@ export function loadProjectData(): ProjectData {
         timelineEnd: overlayTimelineStart + overlayDuration,
         layer: 'broll',
         zIndex: 1
+      });
+
+      // Create segment for b-roll (no transcript words)
+      segments.push({
+        id: brollSegmentId,
+        clipId: brollClipId,
+        sourceVideo: overlayVideoPath,
+        sourceStart: entry.overlay.start / 1000,
+        sourceEnd: entry.overlay.end / 1000,
+        timelineStart: overlayTimelineStart,
+        timelineEnd: overlayTimelineStart + overlayDuration,
+        text: '', // B-roll has no transcript
+        words: [] // B-roll has no words
       });
     }
 
