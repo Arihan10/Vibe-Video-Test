@@ -16,6 +16,14 @@ export interface Segment {
   thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
+// Audio properties for clips
+export interface AudioProperties {
+  muted: boolean;
+  gain: number; // 0.0 to 2.0, where 1.0 is original volume
+  fadeIn: number; // Fade in duration in seconds
+  fadeOut: number; // Fade out duration in seconds
+}
+
 // Individual clip within a layer (references a segment)
 export interface Clip {
   id: string;
@@ -27,17 +35,25 @@ export interface Clip {
   transform: Transform;
   opacity?: number;
 
+  // Audio properties (only applies to A-roll video clips with embedded audio)
+  audio?: AudioProperties;
+
   // Legacy support (will be migrated to segments)
   src?: string;
   sourceStart?: number;
   sourceEnd?: number;
 }
 
-// Layer containing multiple clips
+// Layer containing multiple clips or effects
 export interface Layer {
   id: string;
+  name: string;
+  type: 'video' | 'effects';
   zIndex: number;
-  clips: Clip[];
+  clips?: Clip[];
+  effects?: Effect[];
+  locked?: boolean;
+  visible?: boolean;
 }
 
 // Complete edit data structure
@@ -75,4 +91,82 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+}
+
+// Effects
+export type EffectType =
+  | 'caption'
+  | 'colorGrade'
+  | 'blur'
+  | 'glitch'
+  | 'zoom'
+  | 'volume';
+
+export interface Effect {
+  id: string;
+  type: EffectType;
+  timelineStart: number;
+  timelineEnd: number;
+  properties: EffectProperties;
+}
+
+export interface EffectProperties {
+  [key: string]: unknown;
+}
+
+// Caption word with timing for highlighting
+export interface CaptionWord {
+  text: string;
+  start: number; // Relative to caption start time
+  end: number; // Relative to caption start time
+}
+
+// Caption effect properties
+export interface CaptionProperties extends EffectProperties {
+  text: string;
+  words?: CaptionWord[]; // Optional word-level timestamps for highlighting
+  fontSize: number;
+  fontFamily: string;
+  fontWeight: number;
+  color: string;
+  highlightColor?: string; // Color for currently spoken word
+  backgroundColor?: string;
+  padding: number;
+  borderRadius: number;
+  position: { x: number; y: number }; // percentage (0-100)
+  alignment: 'left' | 'center' | 'right';
+  animation: {
+    in: 'none' | 'fade' | 'slideUp' | 'slideDown' | 'scale' | 'bounce';
+    out: 'none' | 'fade' | 'slideUp' | 'slideDown' | 'scale';
+    inDuration: number; // seconds
+    outDuration: number; // seconds
+  };
+  shadow?: {
+    enabled: boolean;
+    blur: number;
+    offsetX: number;
+    offsetY: number;
+    color: string;
+  };
+}
+
+// Color grading properties
+export interface ColorGradeProperties extends EffectProperties {
+  brightness: number; // -100 to 100
+  contrast: number; // -100 to 100
+  saturation: number; // -100 to 100
+}
+
+// Blur properties
+export interface BlurProperties extends EffectProperties {
+  strength: number; // 0 to 20
+}
+
+// Effect definition for registry
+export interface EffectDefinition {
+  type: EffectType;
+  name: string;
+  category: 'visual' | 'text' | 'audio';
+  icon: string;
+  defaultProperties: EffectProperties;
 }

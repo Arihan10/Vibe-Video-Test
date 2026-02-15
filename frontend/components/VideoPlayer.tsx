@@ -1,49 +1,27 @@
 "use client"
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import editData from "@/lib/sampleEdit.json";
-
-type Clip = {
-  id: string;
-  src: string;
-  sourceStart: number;
-  sourceEnd: number;
-  timelineStart: number;
-  timelineEnd: number;
-  transform: {
-    x: number;
-    y: number;
-    scale: number;
-    rotation: number;
-  };
-  opacity?: number;
-};
+import { useEditorStore, type TimelineClip } from "@/stores/editorStore";
 
 export default function VideoPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [duration] = useState(editData.duration);
-  const [currentClip, setCurrentClip] = useState<Clip | null>(null);
+
+  // Get state from Zustand store
+  const clips = useEditorStore(state => state.clips);
+  const duration = useEditorStore(state => state.duration);
+
+  const [currentClip, setCurrentClip] = useState<TimelineClip | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
   const renderFrameRef = useRef<number | null>(null);
 
   // Find active clip at current time
-  const getActiveClip = useCallback((time: number): Clip | null => {
-    // Sort layers by zIndex (highest first for priority)
-    const sortedLayers = [...editData.layers].sort((a, b) => b.zIndex - a.zIndex);
-
-    for (const layer of sortedLayers) {
-      for (const clip of layer.clips) {
-        if (time >= clip.timelineStart && time < clip.timelineEnd) {
-          return clip;
-        }
-      }
-    }
-    return null;
-  }, []);
+  const getActiveClip = useCallback((time: number): TimelineClip | null => {
+    return clips.find(c => time >= c.timelineStart && time < c.timelineEnd) || null;
+  }, [clips]);
 
   // Update video source and time based on active clip
   useEffect(() => {
@@ -117,7 +95,7 @@ export default function VideoPlayer() {
     }
   }, [isPlaying, duration]);
 
-  // Render video to canvas
+  // Render video to canvas (simplified - no transform for now)
   useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -129,21 +107,7 @@ export default function VideoPlayer() {
     const renderFrame = () => {
       if (video.readyState >= video.HAVE_CURRENT_DATA && currentClip) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        // Apply transform
-        ctx.save();
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.scale(currentClip.transform.scale, currentClip.transform.scale);
-        ctx.rotate((currentClip.transform.rotation * Math.PI) / 180);
-        ctx.translate(-canvas.width / 2, -canvas.height / 2);
-        ctx.translate(currentClip.transform.x, currentClip.transform.y);
-
-        // Set opacity
-        ctx.globalAlpha = currentClip.opacity ?? 1.0;
-
-        // Draw video
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        ctx.restore();
       }
       renderFrameRef.current = requestAnimationFrame(renderFrame);
     };
@@ -231,39 +195,37 @@ export default function VideoPlayer() {
             />
           </div>
 
-          {/* Timeline Layers */}
+          {/* Timeline Clips */}
           <div className="space-y-1 mt-4">
-            {editData.layers.map((layer) => (
-              <div key={layer.id} className="relative h-12 bg-gray-800 rounded">
+            <div className="relative h-12 bg-gray-800 rounded">
                 <div className="absolute left-0 top-0 bottom-0 w-16 flex items-center justify-center text-xs text-gray-400 border-r border-gray-700">
-                  {layer.id}
+                  Video
                 </div>
-                <div className="ml-16 relative h-full">
-                  {layer.clips.map((clip) => {
-                    const left = (clip.timelineStart / duration) * 100;
-                    const width = ((clip.timelineEnd - clip.timelineStart) / duration) * 100;
-                    const isActive = currentTime >= clip.timelineStart && currentTime < clip.timelineEnd;
+              <div className="ml-16 relative h-full">
+                {clips.map((clip) => {
+                  const left = (clip.timelineStart / duration) * 100;
+                  const width = ((clip.timelineEnd - clip.timelineStart) / duration) * 100;
+                  const isActive = currentTime >= clip.timelineStart && currentTime < clip.timelineEnd;
 
-                    return (
-                      <div
-                        key={clip.id}
-                        className={`absolute top-1 bottom-1 rounded ${
-                          isActive ? "bg-blue-500" : "bg-blue-700"
-                        } border border-blue-400`}
-                        style={{
-                          left: `${left}%`,
-                          width: `${width}%`,
-                        }}
-                      >
-                        <div className="px-2 py-1 text-xs text-white truncate">
-                          {clip.id}
-                        </div>
+                  return (
+                    <div
+                      key={clip.id}
+                      className={`absolute top-1 bottom-1 rounded ${
+                        isActive ? "bg-blue-500" : "bg-blue-700"
+                      } border border-blue-400`}
+                      style={{
+                        left: `${left}%`,
+                        width: `${width}%`,
+                      }}
+                    >
+                      <div className="px-2 py-1 text-xs text-white truncate">
+                        {clip.id}
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            </div>
           </div>
 
           {/* Playhead indicator */}

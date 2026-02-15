@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import transcriptData from '@/lib/mockTranscript2.json';
+import { loadProjectData } from '@/lib/data-loader';
 
 // ============================================================================
 // TYPES
@@ -64,47 +64,25 @@ export interface EditorState {
 // INITIALIZATION
 // ============================================================================
 
-function initializeFromTranscript(): Pick<EditorState, 'segments' | 'clips' | 'duration'> {
-  const segments: Segment[] = transcriptData.segments.map((seg, idx) => {
-    const segmentWords = transcriptData.words.filter(
-      w => w.start >= seg.start && w.end <= seg.end
-    );
+function initializeFromProjectData(): Pick<EditorState, 'segments' | 'clips' | 'duration'> {
+  const projectData = loadProjectData();
 
-    const segmentId = `segment-${idx + 1}`;
-    const clipId = `clip-${idx + 1}`;
-
-    return {
-      id: segmentId,
-      text: seg.text,
-      words: segmentWords.map(w => ({
-        text: w.text,
-        start: w.start / 1000, // Convert ms to seconds
-        end: w.end / 1000,
-        confidence: w.confidence,
-        speaker: w.speaker,
-      })),
-      startTime: seg.start / 1000,
-      endTime: seg.end / 1000,
-      sourceVideo: '/videos/IMG_0660.MOV',
-      sourceStart: seg.start / 1000, // Original position in source video
-      sourceEnd: seg.end / 1000,     // Original position in source video
-      clipId: clipId,
-    };
-  });
-
-  const clips: TimelineClip[] = segments.map(seg => ({
-    id: seg.clipId,
-    segmentId: seg.id,
-    src: seg.sourceVideo,
-    sourceStart: seg.sourceStart,   // Position in source video
-    sourceEnd: seg.sourceEnd,       // Position in source video
-    timelineStart: seg.startTime,   // Position on timeline
-    timelineEnd: seg.endTime,       // Position on timeline
+  // Convert data-loader format to store format
+  const segments: Segment[] = projectData.segments.map(seg => ({
+    id: seg.id,
+    text: seg.text,
+    words: seg.words,
+    startTime: seg.timelineStart,
+    endTime: seg.timelineEnd,
+    sourceVideo: seg.sourceVideo,
+    sourceStart: seg.sourceStart,
+    sourceEnd: seg.sourceEnd,
+    clipId: seg.clipId,
   }));
 
-  const duration = segments.length > 0 ? segments[segments.length - 1].endTime : 0;
+  const clips: TimelineClip[] = projectData.clips;
 
-  return { segments, clips, duration };
+  return { segments, clips, duration: projectData.duration };
 }
 
 // ============================================================================
@@ -114,7 +92,7 @@ function initializeFromTranscript(): Pick<EditorState, 'segments' | 'clips' | 'd
 export const useEditorStore = create<EditorState>()(
   devtools(
     (set, get) => ({
-      ...initializeFromTranscript(),
+      ...initializeFromProjectData(),
 
       // ========================================================================
       // DELETE WORD

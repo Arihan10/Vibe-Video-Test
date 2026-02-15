@@ -6,15 +6,34 @@ export async function POST(request: NextRequest) {
   try {
     const editData = await request.json();
 
-    // Path to sampleEdit.json
-    const filePath = path.join(process.cwd(), "lib", "sampleEdit.json");
+    // Save to the new unified format (project.json)
+    // This contains both clips and segments from the Zustand store
+    const filePath = path.join(process.cwd(), "lib", "project.json");
 
-    // Write the file with pretty formatting
+    // Expected format:
+    // {
+    //   clips: TimelineClip[],
+    //   segments: Segment[],
+    //   duration: number
+    // }
     await writeFile(filePath, JSON.stringify(editData, null, 2), "utf-8");
 
-    return NextResponse.json({ success: true, path: filePath });
+    console.log(`✅ Saved project to ${filePath}`);
+    console.log(`   - ${editData.clips?.length || 0} clips`);
+    console.log(`   - ${editData.segments?.length || 0} segments`);
+    console.log(`   - ${editData.duration || 0}s duration`);
+
+    return NextResponse.json({
+      success: true,
+      path: filePath,
+      stats: {
+        clips: editData.clips?.length || 0,
+        segments: editData.segments?.length || 0,
+        duration: editData.duration || 0
+      }
+    });
   } catch (error) {
-    console.error("Error saving edit file:", error);
+    console.error("Error saving project file:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Unknown error" },
       { status: 500 }

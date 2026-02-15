@@ -4,9 +4,10 @@ import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export';
-import type { Segment } from '@/lib/types';
-import { WebGLVideoRenderer } from '@/lib/webgl-renderer';
+import type { Segment, Effect, ColorGradeProperties, BlurProperties, CaptionProperties } from '@/lib/types';
+import { WebGLVideoRenderer, type CaptionData } from '@/lib/webgl-renderer';
 import { registerRenderSurface } from '@/lib/player-api';
+import { AudioPlaybackManager } from '@/lib/audio-playback';
 
 const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -15,9 +16,10 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
+  const audioManagerRef = useRef<AudioPlaybackManager | null>(null);
 
   const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
-  const { getActiveClip, getSegment, editData, updateSegment } = useEditor();
+  const { getActiveClip, getActiveEffects, getSegment, editData, updateSegment } = useEditor();
 
   const width = 540;
   const height = 960;
@@ -153,6 +155,39 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [editData.segments, generateThumbnails, updateSegment]);
 
+  // Initialize audio playback manager
+  useEffect(() => {
+    // Clean up old manager if exists
+    if (audioManagerRef.current) {
+      audioManagerRef.current.dispose();
+      audioManagerRef.current = null;
+    }
+
+    // Create new manager
+    const manager = new AudioPlaybackManager(editData);
+    audioManagerRef.current = manager;
+
+    // Initialize asynchronously
+    manager.initialize().catch(err => {
+      console.error('Failed to initialize audio manager:', err);
+    });
+
+    return () => {
+      if (audioManagerRef.current) {
+        audioManagerRef.current.dispose();
+        audioManagerRef.current = null;
+      }
+    };
+  }, [editData]);
+
+  // Update audio playback during playback
+  useEffect(() => {
+    if (!audioManagerRef.current) return;
+
+    const activeClip = getActiveClip(currentTime);
+    audioManagerRef.current.update(currentTime, isPlaying, activeClip);
+  }, [currentTime, isPlaying, getActiveClip]);
+
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
     const renderer = rendererRef.current;
@@ -200,12 +235,71 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         return; // Don't render this frame, wait for seek to complete
       }
 
-      // Render the current frame
-      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0);
+      // Get active effects and extract visual effect parameters
+      const activeEffects = getActiveEffects(currentTime);
+      const effectParams = {
+        brightness: 0,
+        contrast: 0,
+        saturation: 0,
+        blur: 0,
+      };
+
+      const captionData: CaptionData[] = [];
+
+      // Combine effects (additive for color grading)
+      activeEffects.forEach((effect: Effect) => {
+        if (effect.type === 'colorGrade') {
+          const props = effect.properties as ColorGradeProperties;
+          effectParams.brightness += props.brightness ?? 0;
+          effectParams.contrast += props.contrast ?? 0;
+          effectParams.saturation += props.saturation ?? 0;
+        } else if (effect.type === 'blur') {
+          const props = effect.properties as BlurProperties;
+          effectParams.blur = Math.max(effectParams.blur, props.strength ?? 0);
+        } else if (effect.type === 'caption') {
+          const props = effect.properties as CaptionProperties;
+          const duration = effect.timelineEnd - effect.timelineStart;
+          const relativeTime = currentTime - effect.timelineStart;
+
+          // Find current word index
+          let currentWordIndex = -1;
+          if (props.words) {
+            for (let i = 0; i < props.words.length; i++) {
+              if (relativeTime >= props.words[i].start && relativeTime < props.words[i].end) {
+                currentWordIndex = i;
+                break;
+              }
+            }
+          }
+
+          captionData.push({
+            text: props.text,
+            words: props.words,
+            currentWordIndex,
+            fontSize: props.fontSize,
+            fontFamily: props.fontFamily,
+            fontWeight: props.fontWeight,
+            color: props.color,
+            highlightColor: props.highlightColor,
+            backgroundColor: props.backgroundColor,
+            padding: props.padding,
+            borderRadius: props.borderRadius,
+            position: props.position,
+            alignment: props.alignment,
+            shadow: props.shadow,
+          });
+        }
+      });
+
+      // Render the current frame with effects
+      renderer.render(video, activeClip.transform, activeClip.opacity ?? 1.0, effectParams);
+
+      // Render captions on top
+      renderer.renderCaptions(captionData);
     } else {
       renderer.clear();
     }
-  }, [currentTime, isPlaying, getActiveClip, getSegment]);
+  }, [currentTime, isPlaying, getActiveClip, getActiveEffects, getSegment]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
@@ -245,6 +339,11 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         };
         video.addEventListener('seeked', onSeeked);
       });
+    }
+
+    // Seek audio as well
+    if (audioManagerRef.current) {
+      await audioManagerRef.current.seek(time, activeClip);
     }
 
     await renderFrame();

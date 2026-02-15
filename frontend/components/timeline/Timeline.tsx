@@ -3,14 +3,28 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
+import type { AudioProperties } from '@/lib/types';
 import TimelineHeader from './TimelineHeader';
 import TimeRuler from './TimeRuler';
 import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
+import EffectPropertiesModal from './EffectPropertiesModal';
+import type { Effect } from '@/lib/types';
 
 export default function Timeline() {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
-  const { editData, selectedClipId, selectClip, updateClip, renameClip, setEditData } = useEditor();
+  const {
+    editData,
+    selectedClipId,
+    selectedEffectId,
+    selectClip,
+    selectEffect,
+    updateClip,
+    renameClip,
+    updateEffect,
+    setEditData,
+    updateClipAudio,
+  } = useEditor();
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -18,11 +32,15 @@ export default function Timeline() {
   const [isResizing, setIsResizing] = useState(false);
   const [zoom, setZoom] = useState(5.0); // Default zoom level (5.0 = 100% normalized)
   const [isDraggingDuration, setIsDraggingDuration] = useState(false);
+  const [editingEffect, setEditingEffect] = useState<{ layerId: string; effect: Effect } | null>(null);
 
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
   const maxClipEnd = Math.max(
     duration,
-    ...editData.layers.flatMap(layer => layer.clips.map(clip => clip.timelineEnd)),
+    ...editData.layers.flatMap(layer => [
+      ...(layer.clips?.map(clip => clip.timelineEnd) || []),
+      ...(layer.effects?.map(effect => effect.timelineEnd) || []),
+    ]),
     60 // Minimum 60 seconds
   );
   const virtualDuration = Math.max(maxClipEnd + 60, 300); // Always show at least 60s extra, min 300s total
@@ -72,6 +90,42 @@ export default function Timeline() {
       trimStart: newTrimStart,
       trimEnd: newTrimEnd,
     });
+  };
+
+  const handleEffectClick = (layerId: string, effectId: string) => {
+    selectEffect(layerId, effectId);
+  };
+
+  const handleEffectDrag = (layerId: string, effectId: string, newStart: number, newEnd: number) => {
+    updateEffect(layerId, effectId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+    });
+  };
+
+  const handleEffectResize = (layerId: string, effectId: string, newStart: number, newEnd: number) => {
+    updateEffect(layerId, effectId, {
+      timelineStart: newStart,
+      timelineEnd: newEnd,
+    });
+  };
+
+  const handleEffectDoubleClick = (layerId: string, effectId: string) => {
+    const layer = editData.layers.find(l => l.id === layerId);
+    const effect = layer?.effects?.find(e => e.id === effectId);
+    if (effect) {
+      setEditingEffect({ layerId, effect });
+    }
+  };
+
+  const handleEffectPropertiesSave = (properties: Effect['properties']) => {
+    if (!editingEffect) return;
+    updateEffect(editingEffect.layerId, editingEffect.effect.id, { properties });
+    setEditingEffect(null);
+  };
+
+  const handleAudioUpdate = (layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => {
+    updateClipAudio(layerId, clipId, audioProps);
   };
 
   const handleResizeStart = (e: React.MouseEvent) => {
@@ -162,14 +216,19 @@ export default function Timeline() {
                   key={layer.id}
                   layer={layer}
                   duration={virtualDuration}
-                  currentTime={currentTime}
                   selectedClipId={selectedClipId}
+                  selectedEffectId={selectedEffectId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
                   onClipRename={(oldId, newId) => handleClipRename(layer.id, oldId, newId)}
                   onClipResize={(clipId, newStart, newEnd, newTrimStart, newTrimEnd) =>
                     handleClipResize(layer.id, clipId, newStart, newEnd, newTrimStart, newTrimEnd)
                   }
+                  onEffectClick={(effectId) => handleEffectClick(layer.id, effectId)}
+                  onEffectDoubleClick={(effectId) => handleEffectDoubleClick(layer.id, effectId)}
+                  onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
+                  onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
+                  onAudioUpdate={(clipId, audioProps) => handleAudioUpdate(layer.id, clipId, audioProps)}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">
@@ -202,6 +261,15 @@ export default function Timeline() {
           </div>
         </div>
       </div>
+
+      {/* Effect Properties Modal */}
+      {editingEffect && (
+        <EffectPropertiesModal
+          effect={editingEffect.effect}
+          onClose={() => setEditingEffect(null)}
+          onSave={handleEffectPropertiesSave}
+        />
+      )}
     </div>
   );
 }
