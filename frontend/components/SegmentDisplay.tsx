@@ -600,7 +600,7 @@ export default function SegmentDisplay() {
   };
 
   return (
-    <aside className="w-full bg-[#0f0f0f] overflow-hidden h-screen flex flex-col">
+    <aside className="w-full bg-[#0f0f0f] overflow-hidden h-full flex flex-col">
       {/* Header - sticky */}
       <div className="sticky top-0 z-10 p-3 border-b border-gray-700 bg-[#1a1a1a] flex items-center justify-between flex-shrink-0">
         <h2 className="text-sm font-medium text-gray-300">Transcript</h2>

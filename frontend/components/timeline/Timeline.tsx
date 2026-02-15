@@ -20,9 +20,11 @@ export default function Timeline({ onUploadClick, onExportClick }: TimelineProps
   const {
     editData,
     selectedClipId,
+    selectedLayerId,
     selectedEffectId,
     selectClip,
     selectEffect,
+    selectLayer,
     updateClip,
     renameClip,
     updateEffect,
@@ -369,6 +371,7 @@ export default function Timeline({ onUploadClick, onExportClick }: TimelineProps
                   layer={layer}
                   duration={virtualDuration}
                   selectedClipId={selectedClipId}
+                  selectedLayerId={selectedLayerId}
                   selectedEffectId={selectedEffectId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
@@ -381,6 +384,7 @@ export default function Timeline({ onUploadClick, onExportClick }: TimelineProps
                   onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
                   onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
                   onAudioUpdate={(clipId, audioProps) => handleAudioUpdate(layer.id, clipId, audioProps)}
+                  onLayerClick={(layerId) => selectLayer(layerId)}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">

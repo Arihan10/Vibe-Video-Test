@@ -10,6 +10,7 @@ interface TimelineLayerProps {
   duration: number;
   selectedClipId: string | null;
   selectedEffectId: string | null;
+  selectedLayerId: string | null;
   onClipClick: (clipId: string) => void;
   onClipDrag: (clipId: string, newStart: number, newEnd: number) => void;
   onClipRename: (oldId: string, newId: string) => void;
@@ -19,6 +20,7 @@ interface TimelineLayerProps {
   onEffectDrag: (effectId: string, newStart: number, newEnd: number) => void;
   onEffectResize: (effectId: string, newStart: number, newEnd: number) => void;
   onAudioUpdate: (clipId: string, audioProps: Partial<AudioProperties>) => void;
+  onLayerClick: (layerId: string) => void;
 }
 
 export default function TimelineLayer({
@@ -26,6 +28,7 @@ export default function TimelineLayer({
   duration,
   selectedClipId,
   selectedEffectId,
+  selectedLayerId,
   onClipClick,
   onClipDrag,
   onClipRename,
@@ -35,8 +38,10 @@ export default function TimelineLayer({
   onEffectDrag,
   onEffectResize,
   onAudioUpdate,
+  onLayerClick,
 }: TimelineLayerProps) {
   const { getSegment } = useEditor();
+  const isLayerSelected = selectedLayerId === layer.id;
 
   // Check if this is an A-roll layer (has audio)
   const isArollLayer = layer.zIndex === 0 || layer.id.includes('main') || layer.id.includes('video-main');
@@ -67,10 +72,29 @@ export default function TimelineLayer({
 
   return (
     <div className="flex border-b border-gray-700">
-      <div className="w-36 shrink-0 bg-[#1a1a1a] border-r border-gray-700 flex items-center px-3">
-        <div className="flex items-center gap-2">
-          {getLayerIcon()}
-          <span className="text-sm text-gray-300 truncate">{layer.name || layer.id}</span>
+      <div
+        className={`w-36 shrink-0 border-r flex items-center px-3 cursor-pointer transition-colors ${
+          isLayerSelected
+            ? 'bg-blue-600/20 border-blue-500'
+            : 'bg-[#1a1a1a] border-gray-700 hover:bg-[#252525]'
+        }`}
+        onClick={() => onLayerClick(layer.id)}
+        title={`Select ${layer.name || layer.id} layer`}
+      >
+        <div className="flex flex-col gap-1 flex-1">
+          <div className="flex items-center gap-2">
+            {getLayerIcon()}
+            <span className={`text-sm truncate ${isLayerSelected ? 'text-blue-300 font-semibold' : 'text-gray-300'}`}>
+              {layer.name || layer.id}
+            </span>
+          </div>
+          {layer.captionsOnly && (
+            <div className="flex items-center gap-1 ml-6">
+              <span className="text-[10px] px-1.5 py-0.5 bg-blue-600/20 text-blue-300 rounded border border-blue-600/40">
+                Captions Only
+              </span>
+            </div>
+          )}
         </div>
       </div>
       <div className="relative flex-1 h-16 bg-[#2a2a2a]">

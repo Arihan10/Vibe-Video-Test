@@ -21,7 +21,8 @@ interface EditorState {
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
   selectEffect: (layerId: string | null, effectId: string | null) => void;
-  addLayer: (type: 'video' | 'effects') => void;
+  selectLayer: (layerId: string | null) => void;
+  addLayer: (type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => void;
   addEffect: (layerId: string, effect: Effect) => void;
   updateEffect: (layerId: string, effectId: string, props: Partial<Effect>) => void;
   deleteEffect: (layerId: string, effectId: string) => void;
@@ -290,19 +291,28 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setSelectedClipId(null);
   }, []);
 
-  const addLayer = useCallback((type: 'video' | 'effects') => {
+  const selectLayer = useCallback((layerId: string | null) => {
+    setSelectedLayerId(layerId);
+    setSelectedClipId(null);
+    setSelectedEffectId(null);
+  }, []);
+
+  const addLayer = useCallback((type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => {
     setEditData((prevData) => {
       const maxZIndex = Math.max(...prevData.layers.map(l => l.zIndex), 0);
       const layerCount = prevData.layers.filter(l => l.type === type).length;
+      const isCaptionsOnly = options?.captionsOnly ?? false;
+
       const newLayer: Layer = {
         id: `${type}_${layerCount + 1}`,
-        name: type === 'effects' ? `Effects ${layerCount + 1}` : `Video ${layerCount + 1}`,
+        name: isCaptionsOnly ? 'Captions' : (type === 'effects' ? `Effects ${layerCount + 1}` : `Video ${layerCount + 1}`),
         type,
         zIndex: maxZIndex + 1,
         clips: type === 'video' ? [] : undefined,
         effects: type === 'effects' ? [] : undefined,
         locked: false,
         visible: true,
+        captionsOnly: isCaptionsOnly,
       };
 
       return {
@@ -313,16 +323,26 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addEffect = useCallback((layerId: string, effect: Effect) => {
-    setEditData((prevData) => ({
-      ...prevData,
-      layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId || layer.type !== 'effects') return layer;
-        return {
-          ...layer,
-          effects: [...(layer.effects || []), effect],
-        };
-      }),
-    }));
+    setEditData((prevData) => {
+      const targetLayer = prevData.layers.find(l => l.id === layerId);
+
+      // Prevent non-caption effects from being added to caption-only layers
+      if (targetLayer?.captionsOnly && effect.type !== 'caption') {
+        console.warn(`⚠️ Cannot add ${effect.type} effect to captions-only layer. Only caption effects are allowed.`);
+        return prevData;
+      }
+
+      return {
+        ...prevData,
+        layers: prevData.layers.map((layer) => {
+          if (layer.id !== layerId || layer.type !== 'effects') return layer;
+          return {
+            ...layer,
+            effects: [...(layer.effects || []), effect],
+          };
+        }),
+      };
+    });
   }, []);
 
   const updateEffect = useCallback((layerId: string, effectId: string, props: Partial<Effect>) => {
@@ -439,22 +459,47 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const autoGenerateCaptions = useCallback((layerId: string, options?: CaptionGeneratorOptions) => {
-    // Generate caption effects from transcript
-    const captionEffects = generateCaptionsFromTranscript(transcript, layerId, options);
+    console.log('🎬 autoGenerateCaptions called for layer:', layerId);
+    console.log('📝 Transcript has', transcript.words.length, 'words');
 
-    // Add all caption effects to the specified layer
-    setEditData((prevData) => ({
-      ...prevData,
-      layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId || layer.type !== 'effects') return layer;
-        return {
-          ...layer,
-          effects: [...(layer.effects || []), ...captionEffects],
-        };
-      }),
-    }));
+    // Verify layer exists
+    setEditData((prevData) => {
+      const targetLayer = prevData.layers.find(l => l.id === layerId);
+      if (!targetLayer) {
+        console.error('❌ Layer not found:', layerId);
+        console.log('Available layers:', prevData.layers.map(l => ({ id: l.id, type: l.type, captionsOnly: l.captionsOnly })));
+        return prevData;
+      }
 
-    console.log(`✅ Generated ${captionEffects.length} auto-captions on layer ${layerId}`);
+      console.log('✅ Found target layer:', targetLayer.id, 'captionsOnly:', targetLayer.captionsOnly);
+
+      // Generate caption effects from transcript
+      const captionEffects = generateCaptionsFromTranscript(transcript, layerId, options);
+      console.log('📊 Generated', captionEffects.length, 'caption effects');
+
+      if (captionEffects.length === 0) {
+        console.warn('⚠️ No captions generated - transcript might be empty');
+        return prevData;
+      }
+
+      // Add all caption effects to the specified layer
+      const newData = {
+        ...prevData,
+        layers: prevData.layers.map((layer) => {
+          if (layer.id !== layerId || layer.type !== 'effects') return layer;
+          const updatedLayer = {
+            ...layer,
+            effects: [...(layer.effects || []), ...captionEffects],
+          };
+          console.log('✅ Updated layer', layer.id, 'with', captionEffects.length, 'captions. Total effects:', updatedLayer.effects?.length);
+          return updatedLayer;
+        }),
+      };
+
+      return newData;
+    });
+
+    console.log(`✅ autoGenerateCaptions complete`);
   }, [transcript]);
 
   const updateClipAudio = useCallback((layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => {
@@ -603,6 +648,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     validateSegment,
     selectClip,
     selectEffect,
+    selectLayer,
     addLayer,
     addEffect,
     updateEffect,

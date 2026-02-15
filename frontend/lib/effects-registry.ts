@@ -43,6 +43,12 @@ export const EFFECTS_REGISTRY: Record<string, EffectDefinition> = {
       brightness: 0,
       contrast: 0,
       saturation: 0,
+      temperature: 0,
+      tint: 0,
+      highlights: 0,
+      shadows: 0,
+      vibrance: 0,
+      hue: 0,
     } as ColorGradeProperties,
   },
 
