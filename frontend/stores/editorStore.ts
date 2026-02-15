@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { loadProjectData, type BackendResponse } from '@/lib/data-loader';
+import type { BackendResponse } from '@/lib/data-loader';
 
 // ============================================================================
 // TYPES
@@ -75,28 +75,9 @@ export interface EditorState {
 // INITIALIZATION
 // ============================================================================
 
-function initializeFromProjectData(): Pick<EditorState, 'segments' | 'clips' | 'duration'> {
-  const projectData = loadProjectData();
-
-  // Convert data-loader format to store format
-  const segments: Segment[] = projectData.segments.map(seg => ({
-    id: seg.id,
-    text: seg.text,
-    words: seg.words,
-    startTime: seg.timelineStart,
-    endTime: seg.timelineEnd,
-    sourceVideo: seg.sourceVideo,
-    sourceStart: seg.sourceStart,
-    sourceEnd: seg.sourceEnd,
-    clipId: seg.clipId,
-    parentSegmentId: seg.parentSegmentId,
-    offsetFromParent: seg.offsetFromParent,
-    thumbnails: seg.thumbnails, // Preserve thumbnails
-  }));
-
-  const clips: TimelineClip[] = projectData.clips;
-
-  return { segments, clips, duration: projectData.duration };
+// Start with empty data - data will be loaded after user uploads videos
+function initializeEmpty(): Pick<EditorState, 'segments' | 'clips' | 'duration'> {
+  return { segments: [], clips: [], duration: 0 };
 }
 
 // ============================================================================
@@ -106,7 +87,7 @@ function initializeFromProjectData(): Pick<EditorState, 'segments' | 'clips' | '
 export const useEditorStore = create<EditorState>()(
   devtools(
     (set, get) => ({
-      ...initializeFromProjectData(),
+      ...initializeEmpty(), // Start with empty data - load after upload
 
       // ========================================================================
       // DELETE WORD

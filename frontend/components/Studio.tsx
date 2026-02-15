@@ -9,12 +9,11 @@ import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
-import SimpleUpload from './SimpleUpload';
 import ExportDialog from './ExportDialog';
 import type { TranscriptData } from '@/lib/storage/transcripts';
 
 function StudioContent() {
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false); // Changed to false - using reese_recordings data
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(true); // Show upload modal on startup
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [leftWidth, setLeftWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [rightWidth, setRightWidth] = useState(384); // 96 * 4 = 384px (w-96)
@@ -136,22 +135,13 @@ function StudioContent() {
       />
 
       {/* Upload Modal */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 p-6">
-            <button
-              onClick={() => setIsUploadModalOpen(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            <h2 className="text-2xl font-bold mb-4">Upload Videos</h2>
-            <SimpleUpload />
-          </div>
-        </div>
-      )}
+      <VideoUpload
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onVideoUploaded={handleVideoUploaded}
+        onTranscriptReady={handleTranscriptReady}
+        onAudioEnhanced={handleAudioEnhanced}
+      />
 
       {/* Export Dialog */}
       <ExportDialog
