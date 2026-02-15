@@ -1,10 +1,14 @@
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 
 from app.config import settings
 from app.transcription.service import TranscriptionError, transcribe
 from app.transcription.models import TranscriptionResult
 from app.analysis.service import AnalysisError, analyze
 from app.analysis.models import AnalysisResult
+from app.sequencing.service import analyze_sequence, SequencingError
+from app.sequencing.models import SequenceResult
+from app.editing.service import edit_clips, EditingError
+from app.editing.models import EditResult
 
 app = FastAPI(title="Vibe-Video API", version="0.1.0")
 
@@ -59,5 +63,91 @@ async def analyze_video(file: UploadFile = File(...)):
         raise HTTPException(status_code=502, detail=str(e))
     finally:
         await file.close()
+
+    return result
+
+
+@app.post("/api/sequence", response_model=SequenceResult)
+async def sequence_analyze(
+    files: list[UploadFile] = File(...),
+    max_concurrent: int | None = Query(None, description="Max concurrent analyses"),
+):
+    """Analyze multiple video clips in parallel."""
+    if not files:
+        raise HTTPException(status_code=400, detail="No files provided")
+    if not settings.assemblyai_api_key:
+        raise HTTPException(status_code=500, detail="ASSEMBLYAI_API_KEY is not set")
+    if not settings.gemini_api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not set")
+
+    # Build clip list: (clip_id, file_obj, filename)
+    clips = []
+    for i, f in enumerate(files):
+        if not f.filename:
+            raise HTTPException(status_code=400, detail=f"File at index {i} has no filename")
+        clip_id = f"clip_{i}"
+        clips.append((clip_id, f.file, f.filename))
+
+    try:
+        result = await analyze_sequence(
+            clips,
+            assemblyai_api_key=settings.assemblyai_api_key,
+            gemini_api_key=settings.gemini_api_key,
+            max_concurrent=max_concurrent,
+        )
+    except SequencingError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    finally:
+        for f in files:
+            await f.close()
+
+    return result
+
+
+@app.post("/api/edit", response_model=EditResult)
+async def edit_video(
+    files: list[UploadFile] = File(...),
+    max_concurrent: int | None = Query(None, description="Max concurrent analyses"),
+):
+    """
+    Full editing pipeline: analyze clips → convert to editor format → Claude edits.
+    
+    Accepts multiple video clips, analyzes them in parallel, then sends the
+    formatted data to Claude Opus 4.5 for intelligent editing decisions.
+    
+    Returns:
+        - sequencing: Claude's editing decisions (final_transcript + timeline)
+        - metadata: Full clip data with transcriptions, segments, and word timestamps
+    """
+    if not files:
+        raise HTTPException(status_code=400, detail="No files provided")
+    if not settings.assemblyai_api_key:
+        raise HTTPException(status_code=500, detail="ASSEMBLYAI_API_KEY is not set")
+    if not settings.gemini_api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not set")
+    if not settings.anthropic_api_key:
+        raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY is not set")
+
+    # Build clip list: (clip_id, file_obj, filename)
+    clips = []
+    for i, f in enumerate(files):
+        if not f.filename:
+            raise HTTPException(status_code=400, detail=f"File at index {i} has no filename")
+        clip_id = f"clip_{i}"
+        clips.append((clip_id, f.file, f.filename))
+
+    try:
+        result = await edit_clips(
+            clips,
+            assemblyai_api_key=settings.assemblyai_api_key,
+            gemini_api_key=settings.gemini_api_key,
+            anthropic_api_key=settings.anthropic_api_key,
+            max_concurrent=max_concurrent,
+        )
+    except EditingError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    finally:
+        for f in files:
+            await f.close()
 
     return result
