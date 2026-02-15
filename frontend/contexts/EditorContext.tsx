@@ -171,7 +171,25 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
       segments: zustandSegments.length,
       duration: zustandDuration
     });
-    setEditData(convertZustandToEditData(zustandClips, zustandSegments, zustandDuration));
+
+    // Convert Zustand data to EditData
+    const newEditData = convertZustandToEditData(zustandClips, zustandSegments, zustandDuration);
+
+    // Preserve existing effects layers (they don't come from Zustand)
+    setEditData((prevData) => {
+      const existingEffectsLayers = prevData.layers.filter(l => l.type === 'effects');
+
+      if (existingEffectsLayers.length > 0) {
+        console.log('🔄 Preserving', existingEffectsLayers.length, 'effects layers');
+        return {
+          ...newEditData,
+          layers: [...newEditData.layers, ...existingEffectsLayers],
+        };
+      }
+
+      return newEditData;
+    });
+
     setTranscript(convertZustandToTranscript(zustandSegments));
   }, [zustandClips, zustandSegments, zustandDuration]);
 

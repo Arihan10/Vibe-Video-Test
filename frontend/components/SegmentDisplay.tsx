@@ -114,6 +114,7 @@ export default function SegmentDisplay() {
   // Get state and actions from Zustand store
   const allSegments = useEditorStore((state: EditorState) => state.segments);
   const reorderSegments = useEditorStore((state: EditorState) => state.reorderSegments);
+  const moveMultipleWords = useEditorStore((state: EditorState) => state.moveMultipleWords);
 
   // Filter out b-roll segments (they have empty text/words)
   const segments = useMemo(
@@ -128,6 +129,12 @@ export default function SegmentDisplay() {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dropPosition, setDropPosition] = useState<'before' | 'after'>('after');
+
+  // Multi-word selection state
+  const [selectedWords, setSelectedWords] = useState<Array<{ segmentId: string; wordIndex: number }>>([]);
+  const [selectionStart, setSelectionStart] = useState<{ segmentId: string; wordIndex: number } | null>(null);
+  const [draggedWords, setDraggedWords] = useState<Array<{ segmentId: string; wordIndex: number }>>([]);
+  const [dragOverWord, setDragOverWord] = useState<{ segmentId: string; wordIndex: number; position: 'before' | 'after' } | null>(null);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const activeSegmentRef = useRef<HTMLDivElement>(null);
@@ -214,13 +221,43 @@ export default function SegmentDisplay() {
     }
   }, [activeSegmentId, activeTimelineWord, viewMode, isUserScrolling]);
 
-  // Handle word click - seek to word's start time
+  // Handle word click - seek to word's start time or multi-select with shift
   const handleWordClick = (e: React.MouseEvent, segmentId: string, wordIndex: number) => {
     e.stopPropagation();
 
-    const segment = segments.find(s => s.id === segmentId);
-    if (segment && segment.words && segment.words[wordIndex]) {
-      seek(segment.words[wordIndex].start);
+    // Shift-click for range selection
+    if (e.shiftKey && selectionStart) {
+      // Build flat list of all words in order
+      const allWordPositions: Array<{ segmentId: string; wordIndex: number }> = [];
+      for (const segment of segments) {
+        for (let wIdx = 0; wIdx < segment.words.length; wIdx++) {
+          allWordPositions.push({ segmentId: segment.id, wordIndex: wIdx });
+        }
+      }
+
+      // Find indices of start and end
+      const startIdx = allWordPositions.findIndex(
+        pos => pos.segmentId === selectionStart.segmentId && pos.wordIndex === selectionStart.wordIndex
+      );
+      const endIdx = allWordPositions.findIndex(
+        pos => pos.segmentId === segmentId && pos.wordIndex === wordIndex
+      );
+
+      if (startIdx !== -1 && endIdx !== -1) {
+        const rangeStart = Math.min(startIdx, endIdx);
+        const rangeEnd = Math.max(startIdx, endIdx);
+        const wordsInRange = allWordPositions.slice(rangeStart, rangeEnd + 1);
+        setSelectedWords(wordsInRange);
+      }
+    } else {
+      // Regular click - clear selection and seek
+      setSelectedWords([]);
+      setSelectionStart({ segmentId, wordIndex });
+
+      const segment = segments.find(s => s.id === segmentId);
+      if (segment && segment.words && segment.words[wordIndex]) {
+        seek(segment.words[wordIndex].start);
+      }
     }
   };
 
@@ -308,6 +345,67 @@ export default function SegmentDisplay() {
     setDragOverIndex(null);
   };
 
+  // Word drag handlers for multi-word selection
+  const handleWordDragStart = (e: React.DragEvent, segmentId: string, wordIndex: number) => {
+    // If this word is part of selection, drag all selected words
+    const isInSelection = selectedWords.some(w => w.segmentId === segmentId && w.wordIndex === wordIndex);
+
+    if (isInSelection && selectedWords.length > 0) {
+      setDraggedWords(selectedWords);
+    } else {
+      // Dragging single word
+      setDraggedWords([{ segmentId, wordIndex }]);
+      setSelectedWords([]);
+    }
+  };
+
+  const handleWordDragOver = (e: React.DragEvent, segmentId: string, wordIndex: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Determine if we're in the left or right half of the word
+    const target = e.currentTarget as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    const midpoint = rect.left + rect.width / 2;
+    const position = e.clientX < midpoint ? 'before' : 'after';
+
+    setDragOverWord({ segmentId, wordIndex, position });
+  };
+
+  const handleWordDragLeave = () => {
+    setDragOverWord(null);
+  };
+
+  const handleWordDrop = (e: React.DragEvent, targetSegmentId: string, targetWordIndex: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (draggedWords.length === 0) {
+      setDraggedWords([]);
+      setDragOverWord(null);
+      return;
+    }
+
+    // Adjust target index based on drop position
+    let adjustedTargetIndex = targetWordIndex;
+    if (dragOverWord?.position === 'after') {
+      adjustedTargetIndex = targetWordIndex + 1;
+    }
+
+    // Call store action to move words
+    moveMultipleWords(draggedWords, targetSegmentId, adjustedTargetIndex);
+
+    // Clear state
+    setDraggedWords([]);
+    setSelectedWords([]);
+    setDragOverWord(null);
+  };
+
+  const handleWordDragEnd = () => {
+    setDraggedWords([]);
+    setDragOverWord(null);
+  };
+
   // Segment mode view - shows clips as separate blocks
   const renderSegmentMode = () => {
     return (
@@ -385,11 +483,25 @@ export default function SegmentDisplay() {
                   {segment.words && segment.words.map((word, wordIndex) => {
                     const isHoveredWord = hoveredWord?.segmentId === segment.id && hoveredWord?.wordIndex === wordIndex;
                     const isPlayingWord = activeTimelineWord?.segmentId === segment.id && activeTimelineWord?.wordIndex === wordIndex;
+                    const isSelected = selectedWords.some(w => w.segmentId === segment.id && w.wordIndex === wordIndex);
+                    const isDraggedWord = draggedWords.some(w => w.segmentId === segment.id && w.wordIndex === wordIndex);
+                    const isDropTargetWord = dragOverWord?.segmentId === segment.id && dragOverWord?.wordIndex === wordIndex;
 
                     return (
-                      <span key={`${segment.id}-${wordIndex}`}>
+                      <span key={`${segment.id}-${wordIndex}`} className="relative inline-block">
+                        {/* Drop indicator before word */}
+                        {isDropTargetWord && dragOverWord?.position === 'before' && draggedWords.length > 0 && (
+                          <span className="absolute -left-0.5 top-0 bottom-0 w-0.5 bg-[#3a8ba5] rounded-full shadow-lg shadow-[#3a8ba5]/50"></span>
+                        )}
+
                         <span
                           ref={isPlayingWord && viewMode === 'segment' ? activeWordRef : null}
+                          draggable
+                          onDragStart={(e) => handleWordDragStart(e, segment.id, wordIndex)}
+                          onDragOver={(e) => handleWordDragOver(e, segment.id, wordIndex)}
+                          onDragLeave={handleWordDragLeave}
+                          onDrop={(e) => handleWordDrop(e, segment.id, wordIndex)}
+                          onDragEnd={handleWordDragEnd}
                           onClick={(e) => handleWordClick(e, segment.id, wordIndex)}
                           onMouseEnter={(e) => {
                             e.stopPropagation();
@@ -400,18 +512,25 @@ export default function SegmentDisplay() {
                             setHoveredWord(null);
                           }}
                           className={`
-                            transition-all duration-100 cursor-pointer rounded px-0.5
+                            transition-all duration-100 cursor-move rounded px-0.5 relative
                             ${isPlayingWord
                               ? 'text-white bg-[#3a8ba5]/30 underline decoration-[#3a8ba5] decoration-2 underline-offset-2'
                               : isActiveSegment
                                 ? 'text-gray-300'
                                 : 'text-gray-500'
                             }
-                            ${isHoveredWord && !isPlayingWord ? 'underline decoration-gray-400 decoration-2 underline-offset-2 bg-[#1a1a1a]' : ''}
+                            ${isSelected ? 'bg-blue-600/40 text-white' : ''}
+                            ${isDraggedWord ? 'opacity-50' : ''}
+                            ${isHoveredWord && !isPlayingWord && !isSelected ? 'underline decoration-gray-400 decoration-2 underline-offset-2 bg-[#1a1a1a]' : ''}
                           `}
                         >
                           {word.text}
                         </span>
+
+                        {/* Drop indicator after word */}
+                        {isDropTargetWord && dragOverWord?.position === 'after' && draggedWords.length > 0 && (
+                          <span className="absolute -right-0.5 top-0 bottom-0 w-0.5 bg-[#3a8ba5] rounded-full shadow-lg shadow-[#3a8ba5]/50"></span>
+                        )}
                         {" "}
                       </span>
                     );
