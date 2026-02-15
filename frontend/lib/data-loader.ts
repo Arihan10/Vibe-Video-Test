@@ -1,12 +1,12 @@
 /**
  * Data Loader
  *
- * Processes timeline.json (new format) + reese_recordings.json (word timestamps)
+ * Processes kenny_timeline.json + kenny_recordings.json (word timestamps)
  * to generate unified state for the video editor.
  */
 
-import reeseRecordings from '@/lib/reese_recordings.json';
-import timelineData from '@/lib/timeline.json';
+import kennyRecordings from '@/lib/kenny_recordings.json';
+import timelineData from '@/lib/kenny_timeline.json';
 
 interface Word {
   text: string;
@@ -49,42 +49,53 @@ interface ProjectData {
   duration: number;
 }
 
-// Mapping of clip IDs to video files
+// Mapping of clip IDs to video files (user-specified order)
 const CLIP_TO_VIDEO_MAP: Record<string, string> = {
-  'clip_0': 'IMG_5258.MOV',
-  'clip_1': 'IMG_5256.MOV',
-  'clip_2': 'IMG_5253.MOV',
-  'clip_3': 'IMG_5252.MOV',
-  'clip_4': 'IMG_5248.MOV',
-  'clip_5': 'IMG_5247.MOV',
-  'clip_6': 'IMG_5245.MOV',
-  'clip_7': 'IMG_5244.MOV',
-  'clip_8': 'IMG_5243.MOV',
+  'clip_0': 'IMG_7398.MOV', // 25.97s
+  'clip_1': 'IMG_7403.MOV', // 15.17s
+  'clip_2': 'IMG_7405.MOV', // 7.4s
+  'clip_3': 'IMG_7402.MOV', // 7.1s
+  'clip_4': 'IMG_7399.MOV', // 6.13s
+  'clip_5': 'IMG_7404.MOV', // 4.7s
+  'clip_6': 'IMG_7397.MOV', // 3.8s
+  'clip_7': 'IMG_7401.MOV', // 3.6s
+  'clip_8': 'IMG_7400.MOV', // 3.77s
 };
 
 /**
  * Main function to load and process project data
  */
 export function loadProjectData(): ProjectData {
+  console.log('🚀🚀🚀 DATA LOADER STARTING - Kenny data files 🚀🚀🚀');
+  console.log('Timeline entries to process:', timelineData.timeline.length);
+
   const clips: TimelineClip[] = [];
   const segments: Segment[] = [];
   let currentTimelinePosition = 0;
   let brollCounter = 0; // Counter for b-roll clip IDs
 
-  // Process each timeline entry from timeline.json
+  // Process each timeline entry from kenny_timeline.json
   timelineData.timeline.forEach((entry: any, index: number) => {
-    const segmentId = entry.segment; // e.g., "clip_6"
-    const text = entry.text;
-    const startTime = entry.in.time; // milliseconds
-    const endTime = entry.out.time; // milliseconds
+    const fileId = entry.file; // e.g., "clip_3"
+    const text = entry.transcript;
+    const startTime = entry.start; // milliseconds in source video
+    const endTime = entry.end; // milliseconds in source video
 
-    // Find the corresponding clip data in reese_recordings.json
-    const clipData = reeseRecordings.results.find(
-      (r: any) => r.clip_id === segmentId
+    console.log(`🔍 Processing timeline entry ${index}:`, {
+      fileId,
+      text: text.substring(0, 30) + '...',
+      startTime,
+      endTime,
+      hasOverlay: !!entry.overlay
+    });
+
+    // Find the corresponding clip data in kenny_recordings.json
+    const clipData = kennyRecordings.results.find(
+      (r: any) => r.clip_id === fileId
     );
 
     if (!clipData || !clipData.result) {
-      console.warn(`Clip data not found for ${segmentId}`);
+      console.error(`❌ Clip data not found for ${fileId}`);
       return;
     }
 
@@ -92,7 +103,7 @@ export function loadProjectData(): ProjectData {
 
     // Skip clips with no transcription
     if (!transcription || !transcription.words || transcription.words.length === 0) {
-      console.warn(`No transcription for ${segmentId}`);
+      console.warn(`No transcription for ${fileId}`);
       return;
     }
 
@@ -101,8 +112,11 @@ export function loadProjectData(): ProjectData {
       (w: any) => w.start >= startTime && w.end <= endTime
     );
 
+    console.log(`  ✓ Found ${wordsInRange.length} words in range [${startTime}-${endTime}]`,
+                wordsInRange.slice(0, 3).map((w: any) => w.text));
+
     if (wordsInRange.length === 0) {
-      console.warn(`No words in range for ${segmentId} [${startTime}-${endTime}]`);
+      console.error(`❌ No words in range for ${fileId} [${startTime}-${endTime}]`);
       return;
     }
 
@@ -121,8 +135,9 @@ export function loadProjectData(): ProjectData {
     const segmentIdStr = `segment-${index}`;
 
     // Get the actual video file for this clip
-    const videoFileName = CLIP_TO_VIDEO_MAP[segmentId] || 'IMG_5243.MOV';
+    const videoFileName = CLIP_TO_VIDEO_MAP[fileId] || 'IMG_7397.MOV';
     const videoPath = `/videos/${videoFileName}`;
+    console.log(`  📹 Video: ${fileId} → ${videoFileName}`);
 
     // Create timeline clip (main layer)
     clips.push({
@@ -139,16 +154,16 @@ export function loadProjectData(): ProjectData {
 
     // Process overlay (b-roll) if it exists
     if (entry.overlay) {
-      const overlaySegmentId = entry.overlay.segment;
-      const overlayVideoFile = CLIP_TO_VIDEO_MAP[overlaySegmentId] || 'IMG_5243.MOV';
+      const overlayFileId = entry.overlay.file;
+      const overlayVideoFile = CLIP_TO_VIDEO_MAP[overlayFileId] || 'IMG_7397.MOV';
       const overlayVideoPath = `/videos/${overlayVideoFile}`;
-      const overlayStartTime = entry.overlay.in; // milliseconds
-      const overlayEndTime = entry.overlay.out; // milliseconds
+      const overlayStartTime = entry.overlay.start; // milliseconds
+      const overlayEndTime = entry.overlay.end; // milliseconds
       const overlayDuration = (overlayEndTime - overlayStartTime) / 1000;
 
-      // overlay.at.time is the absolute time in the source video where the overlay should appear
+      // overlay.at is the absolute time in the source video where the overlay should appear
       // We need to convert this to a timeline position relative to the current segment
-      const overlayAtTime = entry.overlay.at.time; // milliseconds in source video
+      const overlayAtTime = entry.overlay.at; // milliseconds in source video
       const overlayOffsetFromSegmentStart = overlayAtTime - startTime;
       const overlayTimelineStart = currentTimelinePosition + (overlayOffsetFromSegmentStart / 1000);
 
