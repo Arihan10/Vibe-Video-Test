@@ -326,7 +326,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
           <div className="flex h-full" style={{ position: 'relative' }}>
             {(() => {
               const thumbnailInterval = 1.0; // Thumbnails generated every 1 second
-              const thumbnailWidthPx = 30; // Each thumbnail is 30px wide
+
+              // Calculate thumbnail width as a percentage of the clip
+              // Each thumbnail represents 1 second, so its width should be (1 second / clipDuration) * 100%
+              const thumbnailWidthPercent = (thumbnailInterval / clipDuration) * 100;
 
               // Convert trimStart (relative to segment) to absolute video time
               const absoluteStartTime = segmentSourceStart + trimStart;
@@ -336,10 +339,10 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
 
               // Calculate the offset within the first thumbnail
               // If trimStart is 2.7s and thumbnails are at 0s, 1s, 2s, 3s...
-              // We start at thumbnail index 2, but need to offset by -0.7s worth of pixels
+              // We start at thumbnail index 2, but need to offset by -0.7s worth of percentage
               const firstThumbnailTime = startThumbnailIndex * thumbnailInterval;
               const offsetWithinFirstThumbnail = absoluteStartTime - firstThumbnailTime;
-              const leftOffsetPx = -(offsetWithinFirstThumbnail * thumbnailWidthPx / thumbnailInterval);
+              const leftOffsetPercent = -(offsetWithinFirstThumbnail / thumbnailInterval) * thumbnailWidthPercent;
 
               // Calculate how many thumbnails we need to fill the clip width
               const thumbnailsNeeded = Math.ceil(clipDuration / thumbnailInterval) + 2; // +2 for partial thumbnails at edges
@@ -357,7 +360,7 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
                   className="flex h-full"
                   style={{
                     position: 'relative',
-                    left: `${leftOffsetPx}px`
+                    left: `${leftOffsetPercent}%`
                   }}
                 >
                   {thumbnailsToShow.map((thumb, idx) => (
@@ -366,7 +369,7 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
                       src={thumb}
                       alt=""
                       className="h-full object-cover flex-shrink-0"
-                      style={{ width: `${thumbnailWidthPx}px` }}
+                      style={{ width: `${thumbnailWidthPercent}%` }}
                     />
                   ))}
                 </div>
