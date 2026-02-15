@@ -1,0 +1,424 @@
+{
+  "sequencing": {
+    "final_transcript": "This is crazy. This is a real watermelon. It's 21 kilos, which means it's about, what, like 45 pounds? All $300 USD. I want to eat it so bad.",
+    "timeline": [
+      {
+        "file": "IMG_0682.MOV",
+        "transcript": "This is crazy. This is a real watermelon.",
+        "start": 1520,
+        "end": 4560,
+        "effects": null,
+        "overlay": null
+      },
+      {
+        "file": "IMG_0682.MOV",
+        "transcript": "It's 21 kilos,",
+        "start": 5760,
+        "end": 7040,
+        "effects": null,
+        "overlay": {
+          "file": "IMG_0661.MOV",
+          "start": 0,
+          "end": 2000,
+          "at": 5760
+        }
+      },
+      {
+        "file": "IMG_0682.MOV",
+        "transcript": "which means it's about, what, like 45 pounds?",
+        "start": 7920,
+        "end": 10000,
+        "effects": null,
+        "overlay": null
+      },
+      {
+        "file": "IMG_0682.MOV",
+        "transcript": "All $300 USD.",
+        "start": 10320,
+        "end": 11840,
+        "effects": [
+          {
+            "type": "zoom",
+            "at": 10640,
+            "word": "$300",
+            "scale": 1.2,
+            "duration": 300
+          }
+        ],
+        "overlay": {
+          "file": "IMG_0661.MOV",
+          "start": 3000,
+          "end": 5568,
+          "at": 10320
+        }
+      },
+      {
+        "file": "IMG_0682.MOV",
+        "transcript": "I want to eat it so bad.",
+        "start": 14720,
+        "end": 16000,
+        "effects": null,
+        "overlay": null
+      }
+    ]
+  },
+  "metadata": {
+    "total_clips": 3,
+    "successful": 3,
+    "failed": 0,
+    "results": [
+      {
+        "clip_id": "IMG_0660.MOV",
+        "success": true,
+        "error": null,
+        "result": {
+          "summary": "The video captures a lighthearted moment between an elderly couple at a grocery store. The woman uses her smartphone to take a creative photo of a large watermelon, seemingly using a playful app or filter. She then shows the resulting image to her companion, and they both share a chuckle while looking at her phone screen. The background is filled with the typical ambient noise and chatter of a busy marketplace, adding to the authentic feel of this brief, charming interaction.",
+          "transcription": {
+            "transcript_id": "945434df-0045-4aa6-b5c4-4bfdee980350",
+            "language_code": "ko",
+            "text": "",
+            "segments": [],
+            "words": []
+          },
+          "clips": [
+            {
+              "start_ms": 0,
+              "end_ms": 5436,
+              "is_gap": true,
+              "transcript": null,
+              "description": "A woman uses her smartphone to take a playful photo of a large watermelon before sharing a laugh with her companion as they look at her screen."
+            }
+          ]
+        }
+      },
+      {
+        "clip_id": "IMG_0661.MOV",
+        "success": true,
+        "error": null,
+        "result": {
+          "summary": "This video showcases a premium Mudeungsan watermelon on display at a high-end grocery store, likely Lotte Department Store's \"Food Avenue.\" The large, 21kg fruit is presented on a decorative bed of straw and adorned with a black ribbon. As the camera zooms in, details such as the \"L'épicerie\" brand label and a price tag of 368,000 KRW (approximately $275 USD) become clear, highlighting the watermelon's status as a luxury gift item. The video features no speech, only background ambient noise from the busy shopping environment.",
+          "transcription": {
+            "transcript_id": "65b6e018-7faf-461b-8903-9e5bf91d8943",
+            "language_code": "en",
+            "text": "",
+            "segments": [],
+            "words": []
+          },
+          "clips": [
+            {
+              "start_ms": 0,
+              "end_ms": 5568,
+              "is_gap": true,
+              "transcript": null,
+              "description": "The camera zooms in on a large, premium Mudeungsan watermelon displayed on a bed of straw with a luxury price tag in a high-end grocery store."
+            }
+          ]
+        }
+      },
+      {
+        "clip_id": "IMG_0682.MOV",
+        "success": true,
+        "error": null,
+        "result": {
+          "summary": "In this short video, a woman enthusiastically showcases a massive watermelon she found in what appears to be a high-end Korean market. She marvels at its size—21 kilograms, or approximately 45 pounds—and its hefty price tag of 368,000 won, which she translates to about $300 USD. Throughout the clip, she expresses her amazement, calling the find \"crazy\" and \"insane,\" while playfully admitting how much she wants to eat it. The video progresses from a side-by-side shot for scale to a close-up of the price tag, capturing her genuine excitement and disbelief.",
+          "transcription": {
+            "transcript_id": "b549691d-c498-4a87-8a94-e63974919b19",
+            "language_code": "en",
+            "text": "This. This is crazy. This is a real watermelon. It's 21 kilos, which means it's about, what, like 45 pounds? All $300 USD. Crazy. I want to eat it so bad. Insane.",
+            "segments": [
+              {
+                "text": "This.",
+                "start": 560,
+                "end": 800
+              },
+              {
+                "text": "This is crazy. This is a real watermelon.",
+                "start": 1520,
+                "end": 4560
+              },
+              {
+                "text": "It's 21 kilos,",
+                "start": 5760,
+                "end": 7040
+              },
+              {
+                "text": "which means it's about, what, like 45 pounds? All $300 USD.",
+                "start": 7920,
+                "end": 11840
+              },
+              {
+                "text": "Crazy. I want to eat it so bad.",
+                "start": 13200,
+                "end": 16000
+              },
+              {
+                "text": "Insane.",
+                "start": 17280,
+                "end": 17920
+              }
+            ],
+            "words": [
+              {
+                "text": "This.",
+                "start": 560,
+                "end": 800,
+                "speaker": "A"
+              },
+              {
+                "text": "This",
+                "start": 1520,
+                "end": 1840,
+                "speaker": "A"
+              },
+              {
+                "text": "is",
+                "start": 1840,
+                "end": 2000,
+                "speaker": "A"
+              },
+              {
+                "text": "crazy.",
+                "start": 2000,
+                "end": 2560,
+                "speaker": "A"
+              },
+              {
+                "text": "This",
+                "start": 3120,
+                "end": 3400,
+                "speaker": "A"
+              },
+              {
+                "text": "is",
+                "start": 3400,
+                "end": 3560,
+                "speaker": "A"
+              },
+              {
+                "text": "a",
+                "start": 3560,
+                "end": 3680,
+                "speaker": "A"
+              },
+              {
+                "text": "real",
+                "start": 3680,
+                "end": 3840,
+                "speaker": "A"
+              },
+              {
+                "text": "watermelon.",
+                "start": 3840,
+                "end": 4560,
+                "speaker": "A"
+              },
+              {
+                "text": "It's",
+                "start": 5760,
+                "end": 6120,
+                "speaker": "A"
+              },
+              {
+                "text": "21",
+                "start": 6120,
+                "end": 6440,
+                "speaker": "A"
+              },
+              {
+                "text": "kilos,",
+                "start": 6440,
+                "end": 7040,
+                "speaker": "A"
+              },
+              {
+                "text": "which",
+                "start": 7920,
+                "end": 8200,
+                "speaker": "A"
+              },
+              {
+                "text": "means",
+                "start": 8200,
+                "end": 8400,
+                "speaker": "A"
+              },
+              {
+                "text": "it's",
+                "start": 8400,
+                "end": 8640,
+                "speaker": "A"
+              },
+              {
+                "text": "about,",
+                "start": 8640,
+                "end": 8760,
+                "speaker": "A"
+              },
+              {
+                "text": "what,",
+                "start": 8760,
+                "end": 8920,
+                "speaker": "A"
+              },
+              {
+                "text": "like",
+                "start": 8920,
+                "end": 9080,
+                "speaker": "A"
+              },
+              {
+                "text": "45",
+                "start": 9080,
+                "end": 9480,
+                "speaker": "A"
+              },
+              {
+                "text": "pounds?",
+                "start": 9480,
+                "end": 10000,
+                "speaker": "A"
+              },
+              {
+                "text": "All",
+                "start": 10320,
+                "end": 10640,
+                "speaker": "A"
+              },
+              {
+                "text": "$300",
+                "start": 10640,
+                "end": 11240,
+                "speaker": "A"
+              },
+              {
+                "text": "USD.",
+                "start": 11240,
+                "end": 11840,
+                "speaker": "A"
+              },
+              {
+                "text": "Crazy.",
+                "start": 13200,
+                "end": 14080,
+                "speaker": "A"
+              },
+              {
+                "text": "I",
+                "start": 14720,
+                "end": 14960,
+                "speaker": "A"
+              },
+              {
+                "text": "want",
+                "start": 14960,
+                "end": 15080,
+                "speaker": "A"
+              },
+              {
+                "text": "to",
+                "start": 15080,
+                "end": 15200,
+                "speaker": "A"
+              },
+              {
+                "text": "eat",
+                "start": 15200,
+                "end": 15360,
+                "speaker": "A"
+              },
+              {
+                "text": "it",
+                "start": 15360,
+                "end": 15480,
+                "speaker": "A"
+              },
+              {
+                "text": "so",
+                "start": 15480,
+                "end": 15680,
+                "speaker": "A"
+              },
+              {
+                "text": "bad.",
+                "start": 15680,
+                "end": 16000,
+                "speaker": "A"
+              },
+              {
+                "text": "Insane.",
+                "start": 17280,
+                "end": 17920,
+                "speaker": "A"
+              }
+            ]
+          },
+          "clips": [
+            {
+              "start_ms": 560,
+              "end_ms": 800,
+              "is_gap": false,
+              "transcript": "This.",
+              "description": "In the video, a woman poses with a massive watermelon in a market, highlighting its 21-kilogram weight and high price tag."
+            },
+            {
+              "start_ms": 1520,
+              "end_ms": 4560,
+              "is_gap": false,
+              "transcript": "This is crazy. This is a real watermelon.",
+              "description": "A woman shows off a massive watermelon she found in a high-end Korean market, marveling at its size and price."
+            },
+            {
+              "start_ms": 4560,
+              "end_ms": 5760,
+              "is_gap": true,
+              "transcript": null,
+              "description": "A woman smiles as she poses beside a massive watermelon at a market."
+            },
+            {
+              "start_ms": 5760,
+              "end_ms": 7040,
+              "is_gap": false,
+              "transcript": "It's 21 kilos,",
+              "description": "A woman stands next to a massive 21-kilogram watermelon in a market, highlighting its impressive size compared to herself."
+            },
+            {
+              "start_ms": 7920,
+              "end_ms": 11840,
+              "is_gap": false,
+              "transcript": "which means it's about, what, like 45 pounds? All $300 USD.",
+              "description": "A woman showcases a massive watermelon in a high-end Korean market, emphasizing its large size and expensive price tag."
+            },
+            {
+              "start_ms": 11840,
+              "end_ms": 13200,
+              "is_gap": true,
+              "transcript": null,
+              "description": "A woman excitedly shows off a massive, 21-kilogram watermelon at a high-end Korean market, marveling at its $300 price tag."
+            },
+            {
+              "start_ms": 13200,
+              "end_ms": 16000,
+              "is_gap": false,
+              "transcript": "Crazy. I want to eat it so bad.",
+              "description": "A woman enthusiastically showcases a massive and expensive watermelon in a Korean market, expressing her amazement and desire to eat it."
+            },
+            {
+              "start_ms": 16000,
+              "end_ms": 17280,
+              "is_gap": true,
+              "transcript": null,
+              "description": "A woman showcases an exceptionally large watermelon on display in a market, highlighting its massive size and expensive price tag."
+            },
+            {
+              "start_ms": 17280,
+              "end_ms": 17920,
+              "is_gap": false,
+              "transcript": "Insane.",
+              "description": "A woman smiles next to a massive watermelon on display with a price tag of 368,000 won."
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

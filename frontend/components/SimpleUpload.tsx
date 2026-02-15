@@ -74,6 +74,21 @@ export default function SimpleUpload() {
           setMessage('Processing videos...');
 
           backendResponse = await response.json();
+
+          // ============================================================================
+          // LOG BACKEND RESPONSE IMMEDIATELY
+          // ============================================================================
+          console.log('%c════════════════════════════════════════════════════════════════', 'color: lime; font-weight: bold');
+          console.log('%c🎯 BACKEND RESPONSE RECEIVED (from /api/edit)', 'color: lime; font-weight: bold; font-size: 16px');
+          console.log('%c════════════════════════════════════════════════════════════════', 'color: lime; font-weight: bold');
+          console.log('Response Summary:');
+          console.log('  - Timeline entries:', backendResponse?.sequencing?.timeline?.length || 0);
+          console.log('  - Metadata results:', backendResponse?.metadata?.results?.length || 0);
+          console.log('  - Successful clips:', backendResponse?.metadata?.successful || 0);
+          console.log('  - Failed clips:', backendResponse?.metadata?.failed || 0);
+          console.log('\n📄 Full Response JSON:');
+          console.log(JSON.stringify(backendResponse, null, 2));
+          console.log('%c════════════════════════════════════════════════════════════════', 'color: lime; font-weight: bold');
         } catch (fetchError) {
           console.error('Backend fetch failed:', fetchError);
           console.log('📋 Falling back to static backend_response.json');

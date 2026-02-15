@@ -119,6 +119,12 @@ function convertZustandToEditData(
     outputLayers: layers.length
   });
 
+  // Log timeline positions of main clips
+  console.log('🔄 Main clip timeline positions after conversion:');
+  mainClips.forEach((clip, i) => {
+    console.log(`  Clip ${i} (${clip.id}): ${clip.timelineStart?.toFixed(2)}s → ${clip.timelineEnd?.toFixed(2)}s`);
+  });
+
   return {
     duration,
     layers,
