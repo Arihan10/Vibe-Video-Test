@@ -68,12 +68,21 @@ function StudioContent() {
     // TODO: Implement video upload with new architecture
     console.log('Video uploaded:', { duration, videoUrl });
     setDuration(duration);
-    setIsUploadModalOpen(false);
+    // Don't close modal - user may want to enhance audio or upload more files
+    // setIsUploadModalOpen(false);
   };
 
   const handleTranscriptReady = (videoId: string, transcriptData: TranscriptData) => {
     // TODO: Implement transcript integration with new architecture
     console.log(`Transcript ready for video ${videoId}:`, transcriptData);
+  };
+
+  const handleAudioEnhanced = (videoId: string, enhancedAudioUrl: string) => {
+    // Enhanced audio is now available at the public URL
+    console.log(`Audio enhanced for video ${videoId}:`, enhancedAudioUrl);
+    console.log(`Use this URL to override the video's audio: ${enhancedAudioUrl}`);
+    // TODO: Integrate with video player to use enhanced audio
+    // This URL can be used in the <audio> element or video player to override the original audio
   };
 
   return (
@@ -92,8 +101,30 @@ function StudioContent() {
         />
 
         {/* Center: Video preview */}
-        <div className="flex-1 flex items-center justify-center p-8 min-w-0">
+        <div className="flex-1 flex items-center justify-center p-8 min-w-0 relative">
           <VideoPreview />
+
+          {/* Upload Video Button - Floating */}
+          <button
+            onClick={() => setIsUploadModalOpen(true)}
+            className="absolute top-4 right-4 flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-lg transition-all z-10"
+            title="Upload Video"
+          >
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              />
+            </svg>
+            Upload
+          </button>
         </div>
 
         {/* Right resize handle */}
@@ -122,6 +153,7 @@ function StudioContent() {
           onClose={() => setIsUploadModalOpen(false)}
           onVideoUploaded={handleVideoUploaded}
           onTranscriptReady={handleTranscriptReady}
+          onAudioEnhanced={handleAudioEnhanced}
         />
       )}
     </div>
