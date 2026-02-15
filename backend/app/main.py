@@ -85,8 +85,7 @@ async def sequence_analyze(
     for i, f in enumerate(files):
         if not f.filename:
             raise HTTPException(status_code=400, detail=f"File at index {i} has no filename")
-        clip_id = f"clip_{i}"
-        clips.append((clip_id, f.file, f.filename))
+        clips.append((f.filename, f.file, f.filename))
 
     try:
         result = await analyze_sequence(
@@ -133,8 +132,7 @@ async def edit_video(
     for i, f in enumerate(files):
         if not f.filename:
             raise HTTPException(status_code=400, detail=f"File at index {i} has no filename")
-        clip_id = f"clip_{i}"
-        clips.append((clip_id, f.file, f.filename))
+        clips.append((f.filename, f.file, f.filename))
 
     try:
         result = await edit_clips(

@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Disable Next.js dev indicator
+  devIndicators: false,
+
   // Enable CORS headers for FFmpeg WASM (SharedArrayBuffer support)
   async headers() {
     return [

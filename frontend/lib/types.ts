@@ -6,7 +6,15 @@ export interface Transform {
   rotation: number;
 }
 
-// Segment: A reusable piece of source video
+// Word in transcript
+export interface Word {
+  text: string;
+  start: number; // seconds (timeline position)
+  end: number;   // seconds (timeline position)
+  speaker?: string;
+}
+
+// Segment: A reusable piece of source video with transcript
 export interface Segment {
   id: string;
   src: string;
@@ -14,6 +22,12 @@ export interface Segment {
   sourceEnd: number;
   duration?: number; // Actual duration of the source video (for validation)
   thumbnails?: string[]; // Array of thumbnail data URLs
+  clipId?: string; // Associated clip ID
+  sourceVideo?: string; // Path to source video file
+  timelineStart?: number; // Position on timeline (seconds)
+  timelineEnd?: number; // Position on timeline (seconds)
+  text?: string; // Transcript text for this segment
+  words?: Word[]; // Word-level timestamps
 }
 
 // Audio properties for clips

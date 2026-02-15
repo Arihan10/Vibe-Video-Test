@@ -8,8 +8,10 @@ import { loadProjectData } from '@/lib/data-loader';
 
 export interface Word {
   text: string;
-  start: number; // seconds
-  end: number;   // seconds
+  start: number; // seconds (timeline position)
+  end: number;   // seconds (timeline position)
+  sourceStart: number; // seconds (position in source video)
+  sourceEnd: number;   // seconds (position in source video)
   confidence?: number;
   speaker?: string;
 }
@@ -25,6 +27,9 @@ export interface Segment {
   sourceStart: number; // position in source video file
   sourceEnd: number;   // position in source video file
   clipId: string; // Reference to timeline clip (1:1 relationship)
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
+  offsetFromParent?: number; // For b-roll: offset in seconds from parent segment start
+  thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
 export interface TimelineClip {
@@ -37,6 +42,7 @@ export interface TimelineClip {
   timelineEnd: number;
   layer?: string;       // Optional - "main" or "broll"
   zIndex?: number;      // Optional - rendering priority (higher = on top)
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
 }
 
 export interface EditorState {
@@ -80,6 +86,9 @@ function initializeFromProjectData(): Pick<EditorState, 'segments' | 'clips' | '
     sourceStart: seg.sourceStart,
     sourceEnd: seg.sourceEnd,
     clipId: seg.clipId,
+    parentSegmentId: seg.parentSegmentId,
+    offsetFromParent: seg.offsetFromParent,
+    thumbnails: seg.thumbnails, // Preserve thumbnails
   }));
 
   const clips: TimelineClip[] = projectData.clips;
@@ -147,6 +156,8 @@ export const useEditorStore = create<EditorState>()(
             text: remainingWords.map(w => w.text).join(' '),
             startTime: remainingWords[0].start,
             endTime: remainingWords[remainingWords.length - 1].end,
+            sourceStart: remainingWords[0].sourceStart,
+            sourceEnd: remainingWords[remainingWords.length - 1].sourceEnd,
           };
 
           const clip = state.clips.find(c => c.id === segment.clipId);
@@ -156,7 +167,8 @@ export const useEditorStore = create<EditorState>()(
             ...clip,
             timelineStart: updatedSegment.startTime,
             timelineEnd: updatedSegment.endTime,
-            // sourceStart/sourceEnd remain unchanged - they reference original video position
+            sourceStart: updatedSegment.sourceStart,
+            sourceEnd: updatedSegment.sourceEnd,
           };
 
           return {
@@ -377,8 +389,8 @@ export const useEditorStore = create<EditorState>()(
                 text: currentGroup.map((w: Word) => w.text).join(' '),
                 startTime: currentGroup[0].start,
                 endTime: currentGroup[currentGroup.length - 1].end,
-                sourceStart: currentGroup[0].start, // Preserve source timing
-                sourceEnd: currentGroup[currentGroup.length - 1].end,
+                sourceStart: currentGroup[0].sourceStart, // Use source video timing
+                sourceEnd: currentGroup[currentGroup.length - 1].sourceEnd,
                 clipId: `clip-${nextId - 1}`,
               });
             }
@@ -422,8 +434,8 @@ export const useEditorStore = create<EditorState>()(
               text: beforeWords.map((w: Word) => w.text).join(' '),
               startTime: beforeWords[0].start,
               endTime: beforeWords[beforeWords.length - 1].end,
-              sourceStart: beforeWords[0].start, // Preserve source timing
-              sourceEnd: beforeWords[beforeWords.length - 1].end,
+              sourceStart: beforeWords[0].sourceStart, // Use source video timing
+              sourceEnd: beforeWords[beforeWords.length - 1].sourceEnd,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -446,8 +458,8 @@ export const useEditorStore = create<EditorState>()(
                   text: segmentWords.map((w: Word) => w.text).join(' '),
                   startTime: segmentWords[0].start,
                   endTime: segmentWords[segmentWords.length - 1].end,
-                  sourceStart: segmentWords[0].start, // Preserve source timing
-                  sourceEnd: segmentWords[segmentWords.length - 1].end,
+                  sourceStart: segmentWords[0].sourceStart, // Use source video timing
+                  sourceEnd: segmentWords[segmentWords.length - 1].sourceEnd,
                   clipId: `clip-${nextId - 1}`,
                 });
               }
@@ -463,8 +475,8 @@ export const useEditorStore = create<EditorState>()(
               text: afterWords.map((w: Word) => w.text).join(' '),
               startTime: afterWords[0].start,
               endTime: afterWords[afterWords.length - 1].end,
-              sourceStart: afterWords[0].start, // Preserve source timing
-              sourceEnd: afterWords[afterWords.length - 1].end,
+              sourceStart: afterWords[0].sourceStart, // Use source video timing
+              sourceEnd: afterWords[afterWords.length - 1].sourceEnd,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -524,19 +536,76 @@ export const useEditorStore = create<EditorState>()(
       // ========================================================================
       reorderSegments: (fromIndex, toIndex) => {
         set((state) => {
-          const newSegments = [...state.segments];
-          const [movedSegment] = newSegments.splice(fromIndex, 1);
-          newSegments.splice(toIndex, 0, movedSegment);
+          // Separate main segments and b-roll segments
+          const mainSegments = state.segments.filter(s => !s.parentSegmentId);
+          const brollSegments = state.segments.filter(s => s.parentSegmentId);
 
-          // Reorder clips to match
-          const newClips = newSegments.map(seg =>
-            state.clips.find(c => c.id === seg.clipId)!
-          ).filter(Boolean);
+          // Reorder only the main segments
+          const reorderedMainSegments = [...mainSegments];
+          const [movedSegment] = reorderedMainSegments.splice(fromIndex, 1);
+          reorderedMainSegments.splice(toIndex, 0, movedSegment);
+
+          // Recalculate timeline positions for main segments
+          let currentTimelinePosition = 0;
+          const recalculatedSegments: Segment[] = [];
+          const recalculatedBrollSegments: Segment[] = [];
+
+          for (const seg of reorderedMainSegments) {
+            const segmentDuration = seg.endTime - seg.startTime;
+
+            // Update main segment with new timeline position
+            const updatedSegment: Segment = {
+              ...seg,
+              startTime: currentTimelinePosition,
+              endTime: currentTimelinePosition + segmentDuration,
+              words: seg.words.map((w: Word) => {
+                const wordDuration = w.end - w.start;
+                const wordOffsetInSegment = w.start - seg.startTime;
+                return {
+                  ...w,
+                  start: currentTimelinePosition + wordOffsetInSegment,
+                  end: currentTimelinePosition + wordOffsetInSegment + wordDuration,
+                };
+              }),
+            };
+
+            recalculatedSegments.push(updatedSegment);
+
+            // Update all b-rolls that belong to this main segment
+            const associatedBrolls = brollSegments.filter(b => b.parentSegmentId === seg.id);
+            for (const broll of associatedBrolls) {
+              const brollDuration = broll.endTime - broll.startTime;
+              const offset = broll.offsetFromParent || 0;
+
+              const updatedBroll: Segment = {
+                ...broll,
+                startTime: currentTimelinePosition + offset,
+                endTime: currentTimelinePosition + offset + brollDuration,
+              };
+
+              recalculatedBrollSegments.push(updatedBroll);
+            }
+
+            currentTimelinePosition += segmentDuration;
+          }
+
+          // Combine main segments and b-rolls
+          const allRecalculatedSegments = [...recalculatedSegments, ...recalculatedBrollSegments];
+
+          // Update clips to match new timeline positions
+          const newClips: TimelineClip[] = allRecalculatedSegments.map((seg: Segment) => {
+            const clip = state.clips.find(c => c.id === seg.clipId);
+            return {
+              ...clip!,
+              timelineStart: seg.startTime,
+              timelineEnd: seg.endTime,
+            };
+          });
 
           return {
-            ...state,
-            segments: newSegments,
+            segments: allRecalculatedSegments,
             clips: newClips,
+            duration: currentTimelinePosition,
           };
         }, false, 'reorderSegments');
       },
@@ -619,6 +688,8 @@ export const useEditorStore = create<EditorState>()(
             words: leftWords,
             text: leftWords.map(w => w.text).join(' '),
             endTime: leftWords[leftWords.length - 1].end,
+            sourceStart: leftWords[0].sourceStart,
+            sourceEnd: leftWords[leftWords.length - 1].sourceEnd,
             clipId: `${clip.id}-left`,
           };
 
@@ -628,6 +699,8 @@ export const useEditorStore = create<EditorState>()(
             words: rightWords,
             text: rightWords.map(w => w.text).join(' '),
             startTime: rightWords[0].start,
+            sourceStart: rightWords[0].sourceStart,
+            sourceEnd: rightWords[rightWords.length - 1].sourceEnd,
             clipId: `${clip.id}-right`,
           };
 
@@ -636,6 +709,8 @@ export const useEditorStore = create<EditorState>()(
             id: `${clip.id}-left`,
             segmentId: leftSegment.id,
             timelineEnd: leftSegment.endTime,
+            sourceStart: leftSegment.sourceStart,
+            sourceEnd: leftSegment.sourceEnd,
           };
 
           const rightClip: TimelineClip = {
@@ -643,6 +718,8 @@ export const useEditorStore = create<EditorState>()(
             id: `${clip.id}-right`,
             segmentId: rightSegment.id,
             timelineStart: rightSegment.startTime,
+            sourceStart: rightSegment.sourceStart,
+            sourceEnd: rightSegment.sourceEnd,
           };
 
           return {

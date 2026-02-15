@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import EffectsDropdown from './EffectsDropdown';
@@ -24,8 +24,22 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom, onUploadClic
   const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
   const { addLayer, autoGenerateCaptions, editData } = useEditor();
 
+  const waitingForEffectsLayerRef = useRef(false);
+
   const handlePrevious = () => seek(Math.max(0, currentTime - 5));
   const handleNext = () => seek(Math.min(duration, currentTime + 5));
+
+  // Watch for effects layer creation and auto-generate captions when it appears
+  useEffect(() => {
+    if (waitingForEffectsLayerRef.current) {
+      const effectsLayer = editData.layers.find(l => l.type === 'effects');
+      if (effectsLayer) {
+        console.log('✅ Effects layer created, generating captions...');
+        waitingForEffectsLayerRef.current = false;
+        autoGenerateCaptions(effectsLayer.id);
+      }
+    }
+  }, [editData.layers, autoGenerateCaptions]);
 
   const handleAutoGenerateCaptions = () => {
     // Find the first effects layer or create one
@@ -33,15 +47,10 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom, onUploadClic
     if (effectsLayer) {
       autoGenerateCaptions(effectsLayer.id);
     } else {
-      // Create a new effects layer first
+      // Create a new effects layer and mark that we're waiting
+      console.log('📝 Creating effects layer for captions...');
+      waitingForEffectsLayerRef.current = true;
       addLayer('effects');
-      // Wait a tick for state to update, then add captions
-      setTimeout(() => {
-        const newEffectsLayer = editData.layers.find(l => l.type === 'effects');
-        if (newEffectsLayer) {
-          autoGenerateCaptions(newEffectsLayer.id);
-        }
-      }, 100);
     }
   };
 
