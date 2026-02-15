@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { loadProjectData } from '@/lib/data-loader';
+import { loadProjectData, type BackendResponse } from '@/lib/data-loader';
 
 // ============================================================================
 // TYPES
@@ -66,6 +66,9 @@ export interface EditorState {
   // Utilities
   getSegmentByClipId: (clipId: string) => Segment | undefined;
   getClipBySegmentId: (segmentId: string) => TimelineClip | undefined;
+
+  // Dynamic data loading
+  loadFromBackendResponse: (response: BackendResponse) => void;
 }
 
 // ============================================================================
@@ -756,6 +759,42 @@ export const useEditorStore = create<EditorState>()(
         const segment = state.segments.find((s: Segment) => s.id === segmentId);
         if (!segment) return undefined;
         return state.clips.find((c: TimelineClip) => c.id === segment.clipId);
+      },
+
+      // ========================================================================
+      // DYNAMIC DATA LOADING
+      // ========================================================================
+      loadFromBackendResponse: (response: BackendResponse) => {
+        console.log('🔄 Loading data from backend response...');
+        const projectData = loadProjectData(response);
+
+        // Convert data-loader format to store format (timelineStart/End -> startTime/endTime)
+        const segments: Segment[] = projectData.segments.map(seg => ({
+          id: seg.id,
+          text: seg.text,
+          words: seg.words,
+          startTime: seg.timelineStart,
+          endTime: seg.timelineEnd,
+          sourceVideo: seg.sourceVideo,
+          sourceStart: seg.sourceStart,
+          sourceEnd: seg.sourceEnd,
+          clipId: seg.clipId,
+          parentSegmentId: seg.parentSegmentId,
+          offsetFromParent: seg.offsetFromParent,
+          thumbnails: seg.thumbnails,
+        }));
+
+        set({
+          segments,
+          clips: projectData.clips,
+          duration: projectData.duration,
+        }, false, 'loadFromBackendResponse');
+
+        console.log('✅ Data loaded successfully:', {
+          segments: segments.length,
+          clips: projectData.clips.length,
+          duration: projectData.duration,
+        });
       },
     }),
     { name: 'EditorStore' }
