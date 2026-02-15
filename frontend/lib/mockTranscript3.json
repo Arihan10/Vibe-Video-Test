@@ -1,0 +1,283 @@
+{
+    "transcript_id": "c853ce70-3b8c-4d91-9d56-1b8dd111fda3",
+    "language_code": "en",
+    "text": "This. This is crazy. This is a real watermelon. It's 21 kilos, which means it's about, what, like 45 pounds? All $300 USD. Crazy. I want to eat it so bad. Insane.",
+    "segments": [
+        {
+            "text": "This.",
+            "start": 560,
+            "end": 800
+        },
+        {
+            "text": "This is crazy.",
+            "start": 1520,
+            "end": 2560
+        },
+        {
+            "text": "This is a real watermelon.",
+            "start": 3120,
+            "end": 4560
+        },
+        {
+            "text": "It's 21 kilos,",
+            "start": 5760,
+            "end": 7040
+        },
+        {
+            "text": "which means it's about,",
+            "start": 7920,
+            "end": 8760
+        },
+        {
+            "text": "what, like 45 pounds?",
+            "start": 8760,
+            "end": 10000
+        },
+        {
+            "text": "All $300 USD.",
+            "start": 10320,
+            "end": 11840
+        },
+        {
+            "text": "Crazy.",
+            "start": 13200,
+            "end": 14080
+        },
+        {
+            "text": "I want to eat it so bad.",
+            "start": 14720,
+            "end": 16000
+        },
+        {
+            "text": "Insane.",
+            "start": 17280,
+            "end": 17920
+        }
+    ],
+    "words": [
+        {
+            "text": "This.",
+            "start": 560,
+            "end": 800,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "This",
+            "start": 1520,
+            "end": 1840,
+            "confidence": 0.9995117,
+            "speaker": "A"
+        },
+        {
+            "text": "is",
+            "start": 1840,
+            "end": 2000,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "crazy.",
+            "start": 2000,
+            "end": 2560,
+            "confidence": 0.9682617,
+            "speaker": "A"
+        },
+        {
+            "text": "This",
+            "start": 3120,
+            "end": 3400,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "is",
+            "start": 3400,
+            "end": 3560,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "a",
+            "start": 3560,
+            "end": 3680,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "real",
+            "start": 3680,
+            "end": 3840,
+            "confidence": 0.9707031,
+            "speaker": "A"
+        },
+        {
+            "text": "watermelon.",
+            "start": 3840,
+            "end": 4560,
+            "confidence": 0.9942627,
+            "speaker": "A"
+        },
+        {
+            "text": "It's",
+            "start": 5760,
+            "end": 6120,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "21",
+            "start": 6120,
+            "end": 6440,
+            "confidence": 0.9834,
+            "speaker": "A"
+        },
+        {
+            "text": "kilos,",
+            "start": 6440,
+            "end": 7040,
+            "confidence": 0.93880206,
+            "speaker": "A"
+        },
+        {
+            "text": "which",
+            "start": 7920,
+            "end": 8200,
+            "confidence": 0.77734375,
+            "speaker": "A"
+        },
+        {
+            "text": "means",
+            "start": 8200,
+            "end": 8400,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "it's",
+            "start": 8400,
+            "end": 8640,
+            "confidence": 0.9954427,
+            "speaker": "A"
+        },
+        {
+            "text": "about,",
+            "start": 8640,
+            "end": 8760,
+            "confidence": 0.9970703,
+            "speaker": "A"
+        },
+        {
+            "text": "what,",
+            "start": 8760,
+            "end": 8920,
+            "confidence": 0.9980469,
+            "speaker": "A"
+        },
+        {
+            "text": "like",
+            "start": 8920,
+            "end": 9080,
+            "confidence": 0.99658203,
+            "speaker": "A"
+        },
+        {
+            "text": "45",
+            "start": 9080,
+            "end": 9480,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "pounds?",
+            "start": 9480,
+            "end": 10000,
+            "confidence": 0.921875,
+            "speaker": "A"
+        },
+        {
+            "text": "All",
+            "start": 10320,
+            "end": 10640,
+            "confidence": 0.82714844,
+            "speaker": "A"
+        },
+        {
+            "text": "$300",
+            "start": 10640,
+            "end": 11240,
+            "confidence": 0.99992,
+            "speaker": "A"
+        },
+        {
+            "text": "USD.",
+            "start": 11240,
+            "end": 11840,
+            "confidence": 0.97509766,
+            "speaker": "A"
+        },
+        {
+            "text": "Crazy.",
+            "start": 13200,
+            "end": 14080,
+            "confidence": 0.82910156,
+            "speaker": "A"
+        },
+        {
+            "text": "I",
+            "start": 14720,
+            "end": 14960,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "want",
+            "start": 14960,
+            "end": 15080,
+            "confidence": 0.98876953,
+            "speaker": "A"
+        },
+        {
+            "text": "to",
+            "start": 15080,
+            "end": 15200,
+            "confidence": 1.0,
+            "speaker": "A"
+        },
+        {
+            "text": "eat",
+            "start": 15200,
+            "end": 15360,
+            "confidence": 0.99975586,
+            "speaker": "A"
+        },
+        {
+            "text": "it",
+            "start": 15360,
+            "end": 15480,
+            "confidence": 0.99560547,
+            "speaker": "A"
+        },
+        {
+            "text": "so",
+            "start": 15480,
+            "end": 15680,
+            "confidence": 0.99121094,
+            "speaker": "A"
+        },
+        {
+            "text": "bad.",
+            "start": 15680,
+            "end": 16000,
+            "confidence": 0.99609375,
+            "speaker": "A"
+        },
+        {
+            "text": "Insane.",
+            "start": 17280,
+            "end": 17920,
+            "confidence": 0.998291,
+            "speaker": "A"
+        }
+    ]
+}

@@ -1,0 +1,1843 @@
+{
+	"total_clips": 9,
+	"successful": 9,
+	"failed": 0,
+	"results": [
+		{
+			"clip_id": "clip_0",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "The video offers a brief glimpse into a modern, high-rise office or co-working space, capturing several individuals focused on their work. From a vantage point behind the desks, the scene shows people seated in ergonomic chairs, engrossed in their laptops amidst a backdrop of large windows. The environment is typical of a professional setting, with work essentials like coffee cups and bags scattered around. While there is no clear dialogue, the background is filled with the ambient sounds of quiet conversation and typing, creating an atmosphere of focused productivity. The video remains relatively static, providing a simple, observational snapshot of a standard workday.",
+				"transcription": {
+					"transcript_id": "bb660e80-29b3-4448-bdcd-24e904561635",
+					"language_code": "en",
+					"text": "the.",
+					"segments": [
+						{
+							"text": "the.",
+							"start": 720,
+							"end": 1040
+						}
+					],
+					"words": [
+						{
+							"text": "the.",
+							"start": 720,
+							"end": 1040,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 720,
+						"end_ms": 1040,
+						"is_gap": false,
+						"transcript": "the.",
+						"description": "Several individuals are seen from behind as they work on their laptops in a professional office environment."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_1",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "The video provides a brief demonstration of a space-themed project being assembled in a video editing software. It starts with a library of media assets featuring various space-related images, such as planets and galaxies. A colorful nebula image is selected and added to the timeline as a second clip. The demonstration continues by showing the user navigating through the timeline, where \"Clip 1\" and \"Clip 2\" are visible, and highlights the interface for adjusting project settings like the 16:9 aspect ratio. There is no speech or background audio in the video, which focuses entirely on the visual process of selecting and organizing assets within the editor.",
+				"transcription": {
+					"transcript_id": "b4faa622-0ca2-460a-bbc5-7facdb1ec010",
+					"language_code": "en",
+					"text": "",
+					"segments": [],
+					"words": []
+				},
+				"clips": [
+					{
+						"start_ms": 0,
+						"end_ms": 4966,
+						"is_gap": true,
+						"transcript": null,
+						"description": "The video displays a user selecting a nebula image from a library of space-themed assets and adding it to the timeline of a video editing project."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_2",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "This video features a young man sharing his positive experience at a hackathon. He explains that he entered the event with a prototype and a clear vision for his product. More importantly, he feels that the project has potential beyond the hackathon, which he considers the ideal way to conclude the weekend. The video is a short, personal reflection on his progress and future outlook for his project.",
+				"transcription": {
+					"transcript_id": "c6870d5f-8e9d-4d36-8931-293b800cee97",
+					"language_code": "en",
+					"text": "Walking out of this hackathon. I've got a prototype, clear product direction, and one of those rare feelings where, you know, the idea doesn't stop after the hackathon ends. Honestly, that's the best way to end a weekend.",
+					"segments": [
+						{
+							"text": "Walking out of this hackathon. I've got a prototype, clear product direction, and one of those rare feelings where, you know, the idea doesn't stop after the hackathon ends. Honestly, that's the best way to end a weekend.",
+							"start": 480,
+							"end": 11600
+						}
+					],
+					"words": [
+						{
+							"text": "Walking",
+							"start": 480,
+							"end": 680,
+							"speaker": "A"
+						},
+						{
+							"text": "out",
+							"start": 680,
+							"end": 840,
+							"speaker": "A"
+						},
+						{
+							"text": "of",
+							"start": 840,
+							"end": 960,
+							"speaker": "A"
+						},
+						{
+							"text": "this",
+							"start": 960,
+							"end": 1080,
+							"speaker": "A"
+						},
+						{
+							"text": "hackathon.",
+							"start": 1080,
+							"end": 1640,
+							"speaker": "A"
+						},
+						{
+							"text": "I've",
+							"start": 1640,
+							"end": 1920,
+							"speaker": "A"
+						},
+						{
+							"text": "got",
+							"start": 1920,
+							"end": 2080,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 2080,
+							"end": 2240,
+							"speaker": "A"
+						},
+						{
+							"text": "prototype,",
+							"start": 2240,
+							"end": 2880,
+							"speaker": "A"
+						},
+						{
+							"text": "clear",
+							"start": 2960,
+							"end": 3320,
+							"speaker": "A"
+						},
+						{
+							"text": "product",
+							"start": 3320,
+							"end": 3680,
+							"speaker": "A"
+						},
+						{
+							"text": "direction,",
+							"start": 3680,
+							"end": 4320,
+							"speaker": "A"
+						},
+						{
+							"text": "and",
+							"start": 4480,
+							"end": 4800,
+							"speaker": "A"
+						},
+						{
+							"text": "one",
+							"start": 4800,
+							"end": 4960,
+							"speaker": "A"
+						},
+						{
+							"text": "of",
+							"start": 4960,
+							"end": 5040,
+							"speaker": "A"
+						},
+						{
+							"text": "those",
+							"start": 5040,
+							"end": 5200,
+							"speaker": "A"
+						},
+						{
+							"text": "rare",
+							"start": 5200,
+							"end": 5560,
+							"speaker": "A"
+						},
+						{
+							"text": "feelings",
+							"start": 5560,
+							"end": 5960,
+							"speaker": "A"
+						},
+						{
+							"text": "where,",
+							"start": 5960,
+							"end": 6160,
+							"speaker": "A"
+						},
+						{
+							"text": "you",
+							"start": 6160,
+							"end": 6360,
+							"speaker": "A"
+						},
+						{
+							"text": "know,",
+							"start": 6360,
+							"end": 6520,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 6520,
+							"end": 6680,
+							"speaker": "A"
+						},
+						{
+							"text": "idea",
+							"start": 6680,
+							"end": 6960,
+							"speaker": "A"
+						},
+						{
+							"text": "doesn't",
+							"start": 6960,
+							"end": 7240,
+							"speaker": "A"
+						},
+						{
+							"text": "stop",
+							"start": 7240,
+							"end": 7480,
+							"speaker": "A"
+						},
+						{
+							"text": "after",
+							"start": 7480,
+							"end": 7720,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 7720,
+							"end": 7880,
+							"speaker": "A"
+						},
+						{
+							"text": "hackathon",
+							"start": 7880,
+							"end": 8440,
+							"speaker": "A"
+						},
+						{
+							"text": "ends.",
+							"start": 8440,
+							"end": 8880,
+							"speaker": "A"
+						},
+						{
+							"text": "Honestly,",
+							"start": 9280,
+							"end": 9840,
+							"speaker": "A"
+						},
+						{
+							"text": "that's",
+							"start": 9840,
+							"end": 10120,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 10120,
+							"end": 10280,
+							"speaker": "A"
+						},
+						{
+							"text": "best",
+							"start": 10280,
+							"end": 10480,
+							"speaker": "A"
+						},
+						{
+							"text": "way",
+							"start": 10480,
+							"end": 10680,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 10680,
+							"end": 10840,
+							"speaker": "A"
+						},
+						{
+							"text": "end",
+							"start": 10840,
+							"end": 11000,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 11000,
+							"end": 11160,
+							"speaker": "A"
+						},
+						{
+							"text": "weekend.",
+							"start": 11160,
+							"end": 11600,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 480,
+						"end_ms": 11600,
+						"is_gap": false,
+						"transcript": "Walking out of this hackathon. I've got a prototype, clear product direction, and one of those rare feelings where, you know, the idea doesn't stop after the hackathon ends. Honestly, that's the best way to end a weekend.",
+						"description": "A young man reflects on his hackathon experience, expressing optimism about the future of his project."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_3",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "This video features a speaker discussing the purpose of a specific hackathon, emphasizing its goal of creating a practical platform for video creators. Unlike other hackathons that might produce unusable products, this one aims to provide tools that help creators organize their ideas more efficiently than ever before. The speaker's direct address to the camera, combined with his focused and passionate delivery, highlights the event's commitment to real-world impact for the creative community.",
+				"transcription": {
+					"transcript_id": "2623cb07-c6aa-480e-a8f0-b8b98ca04d82",
+					"language_code": "en",
+					"text": "This hackathon is special because it's not about making a useless product that no one's ever going to use. It's about making a platform that video creators can help orchestrate their ideas easier than ever.",
+					"segments": [
+						{
+							"text": "This hackathon is special because it's not about making a useless product that no one's ever going to use. It's about making a platform that video creators can help orchestrate their ideas easier than ever.",
+							"start": 560,
+							"end": 14320
+						}
+					],
+					"words": [
+						{
+							"text": "This",
+							"start": 560,
+							"end": 680,
+							"speaker": "A"
+						},
+						{
+							"text": "hackathon",
+							"start": 680,
+							"end": 1200,
+							"speaker": "A"
+						},
+						{
+							"text": "is",
+							"start": 1200,
+							"end": 1360,
+							"speaker": "A"
+						},
+						{
+							"text": "special",
+							"start": 1360,
+							"end": 1560,
+							"speaker": "A"
+						},
+						{
+							"text": "because",
+							"start": 1560,
+							"end": 1840,
+							"speaker": "A"
+						},
+						{
+							"text": "it's",
+							"start": 1840,
+							"end": 2200,
+							"speaker": "A"
+						},
+						{
+							"text": "not",
+							"start": 2200,
+							"end": 2400,
+							"speaker": "A"
+						},
+						{
+							"text": "about",
+							"start": 2400,
+							"end": 2720,
+							"speaker": "A"
+						},
+						{
+							"text": "making",
+							"start": 2720,
+							"end": 3120,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 3120,
+							"end": 3400,
+							"speaker": "A"
+						},
+						{
+							"text": "useless",
+							"start": 3400,
+							"end": 3920,
+							"speaker": "A"
+						},
+						{
+							"text": "product",
+							"start": 3920,
+							"end": 4280,
+							"speaker": "A"
+						},
+						{
+							"text": "that",
+							"start": 4280,
+							"end": 4520,
+							"speaker": "A"
+						},
+						{
+							"text": "no",
+							"start": 4520,
+							"end": 4680,
+							"speaker": "A"
+						},
+						{
+							"text": "one's",
+							"start": 4680,
+							"end": 4920,
+							"speaker": "A"
+						},
+						{
+							"text": "ever",
+							"start": 4920,
+							"end": 5080,
+							"speaker": "A"
+						},
+						{
+							"text": "going",
+							"start": 5080,
+							"end": 5240,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 5240,
+							"end": 5360,
+							"speaker": "A"
+						},
+						{
+							"text": "use.",
+							"start": 5360,
+							"end": 5600,
+							"speaker": "A"
+						},
+						{
+							"text": "It's",
+							"start": 5920,
+							"end": 6240,
+							"speaker": "A"
+						},
+						{
+							"text": "about",
+							"start": 6240,
+							"end": 6400,
+							"speaker": "A"
+						},
+						{
+							"text": "making",
+							"start": 6400,
+							"end": 6720,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 7120,
+							"end": 7440,
+							"speaker": "A"
+						},
+						{
+							"text": "platform",
+							"start": 7440,
+							"end": 7920,
+							"speaker": "A"
+						},
+						{
+							"text": "that",
+							"start": 8480,
+							"end": 8880,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 9040,
+							"end": 9440,
+							"speaker": "A"
+						},
+						{
+							"text": "creators",
+							"start": 9440,
+							"end": 10040,
+							"speaker": "A"
+						},
+						{
+							"text": "can",
+							"start": 10040,
+							"end": 10400,
+							"speaker": "A"
+						},
+						{
+							"text": "help",
+							"start": 10640,
+							"end": 11040,
+							"speaker": "A"
+						},
+						{
+							"text": "orchestrate",
+							"start": 11200,
+							"end": 11800,
+							"speaker": "A"
+						},
+						{
+							"text": "their",
+							"start": 11800,
+							"end": 11960,
+							"speaker": "A"
+						},
+						{
+							"text": "ideas",
+							"start": 11960,
+							"end": 12400,
+							"speaker": "A"
+						},
+						{
+							"text": "easier",
+							"start": 13040,
+							"end": 13600,
+							"speaker": "A"
+						},
+						{
+							"text": "than",
+							"start": 13680,
+							"end": 14000,
+							"speaker": "A"
+						},
+						{
+							"text": "ever.",
+							"start": 14000,
+							"end": 14320,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 560,
+						"end_ms": 14320,
+						"is_gap": false,
+						"transcript": "This hackathon is special because it's not about making a useless product that no one's ever going to use. It's about making a platform that video creators can help orchestrate their ideas easier than ever.",
+						"description": "In this video, a man is talking to the camera about a hackathon that would help video creators organize their ideas."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_4",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "This video features a speaker discussing the \"friction\" and complexity inherent in traditional video editing, citing tools like timelines and layers as barriers for creators. He introduces a concept for a \"text-first AI-assisted video editing\" tool, where the primary mode of editing is through manipulating words rather than clips. The premise is that actions like deleting a sentence or splitting a thought in the transcript will automatically cut or split the corresponding video footage, ensuring that audio, video, and captions remain synchronized. The video follows a simple, single-take progression where the speaker addresses the camera directly to pitch this more intuitive approach to content creation.",
+				"transcription": {
+					"transcript_id": "ed4531d8-1c0a-47c3-ae44-5a841072a522",
+					"language_code": "en",
+					"text": "I spent the weekend thinking about how painful video editing still is. For creators who just want to ship timelines, layers, audio tracks, Premiere Pro, it all adds friction. And that led my team to this idea of text first. AI assisted video editing. Instead of editing clips, you edit words, delete a sentence, the video cuts, split a thought, the clip splits video audio captions always stay in sync.",
+					"segments": [
+						{
+							"text": "I spent the weekend thinking about how painful video editing still is. For creators who just want to ship timelines, layers, audio tracks, Premiere Pro, it all adds friction. And that led my team to this idea of text first. AI assisted video editing.",
+							"start": 400,
+							"end": 15840
+						},
+						{
+							"text": "Instead of editing clips, you edit words, delete a sentence, the video cuts, split a thought, the clip splits video audio captions always stay in sync.",
+							"start": 16880,
+							"end": 26960
+						}
+					],
+					"words": [
+						{
+							"text": "I",
+							"start": 400,
+							"end": 560,
+							"speaker": "A"
+						},
+						{
+							"text": "spent",
+							"start": 560,
+							"end": 840,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 840,
+							"end": 1000,
+							"speaker": "A"
+						},
+						{
+							"text": "weekend",
+							"start": 1000,
+							"end": 1360,
+							"speaker": "A"
+						},
+						{
+							"text": "thinking",
+							"start": 1360,
+							"end": 1640,
+							"speaker": "A"
+						},
+						{
+							"text": "about",
+							"start": 1640,
+							"end": 1840,
+							"speaker": "A"
+						},
+						{
+							"text": "how",
+							"start": 1840,
+							"end": 2080,
+							"speaker": "A"
+						},
+						{
+							"text": "painful",
+							"start": 2080,
+							"end": 2640,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 2800,
+							"end": 3160,
+							"speaker": "A"
+						},
+						{
+							"text": "editing",
+							"start": 3160,
+							"end": 3640,
+							"speaker": "A"
+						},
+						{
+							"text": "still",
+							"start": 3640,
+							"end": 3880,
+							"speaker": "A"
+						},
+						{
+							"text": "is.",
+							"start": 3880,
+							"end": 4040,
+							"speaker": "A"
+						},
+						{
+							"text": "For",
+							"start": 4040,
+							"end": 4200,
+							"speaker": "A"
+						},
+						{
+							"text": "creators",
+							"start": 4200,
+							"end": 4520,
+							"speaker": "A"
+						},
+						{
+							"text": "who",
+							"start": 4520,
+							"end": 4680,
+							"speaker": "A"
+						},
+						{
+							"text": "just",
+							"start": 4680,
+							"end": 4840,
+							"speaker": "A"
+						},
+						{
+							"text": "want",
+							"start": 4840,
+							"end": 4960,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 4960,
+							"end": 5080,
+							"speaker": "A"
+						},
+						{
+							"text": "ship",
+							"start": 5080,
+							"end": 5440,
+							"speaker": "A"
+						},
+						{
+							"text": "timelines,",
+							"start": 5920,
+							"end": 6680,
+							"speaker": "A"
+						},
+						{
+							"text": "layers,",
+							"start": 6680,
+							"end": 7120,
+							"speaker": "A"
+						},
+						{
+							"text": "audio",
+							"start": 7120,
+							"end": 7520,
+							"speaker": "A"
+						},
+						{
+							"text": "tracks,",
+							"start": 7520,
+							"end": 8080,
+							"speaker": "A"
+						},
+						{
+							"text": "Premiere",
+							"start": 8160,
+							"end": 8680,
+							"speaker": "A"
+						},
+						{
+							"text": "Pro,",
+							"start": 8680,
+							"end": 8960,
+							"speaker": "A"
+						},
+						{
+							"text": "it",
+							"start": 9280,
+							"end": 9560,
+							"speaker": "A"
+						},
+						{
+							"text": "all",
+							"start": 9560,
+							"end": 9720,
+							"speaker": "A"
+						},
+						{
+							"text": "adds",
+							"start": 9720,
+							"end": 10000,
+							"speaker": "A"
+						},
+						{
+							"text": "friction.",
+							"start": 10000,
+							"end": 10480,
+							"speaker": "A"
+						},
+						{
+							"text": "And",
+							"start": 10720,
+							"end": 11040,
+							"speaker": "A"
+						},
+						{
+							"text": "that",
+							"start": 11040,
+							"end": 11280,
+							"speaker": "A"
+						},
+						{
+							"text": "led",
+							"start": 11280,
+							"end": 11560,
+							"speaker": "A"
+						},
+						{
+							"text": "my",
+							"start": 11560,
+							"end": 11800,
+							"speaker": "A"
+						},
+						{
+							"text": "team",
+							"start": 11800,
+							"end": 12040,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 12040,
+							"end": 12280,
+							"speaker": "A"
+						},
+						{
+							"text": "this",
+							"start": 12280,
+							"end": 12480,
+							"speaker": "A"
+						},
+						{
+							"text": "idea",
+							"start": 12480,
+							"end": 12880,
+							"speaker": "A"
+						},
+						{
+							"text": "of",
+							"start": 12880,
+							"end": 13120,
+							"speaker": "A"
+						},
+						{
+							"text": "text",
+							"start": 13120,
+							"end": 13480,
+							"speaker": "A"
+						},
+						{
+							"text": "first.",
+							"start": 13480,
+							"end": 13840,
+							"speaker": "A"
+						},
+						{
+							"text": "AI",
+							"start": 14000,
+							"end": 14560,
+							"speaker": "A"
+						},
+						{
+							"text": "assisted",
+							"start": 14560,
+							"end": 15120,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 15120,
+							"end": 15400,
+							"speaker": "A"
+						},
+						{
+							"text": "editing.",
+							"start": 15400,
+							"end": 15840,
+							"speaker": "A"
+						},
+						{
+							"text": "Instead",
+							"start": 16880,
+							"end": 17240,
+							"speaker": "A"
+						},
+						{
+							"text": "of",
+							"start": 17240,
+							"end": 17440,
+							"speaker": "A"
+						},
+						{
+							"text": "editing",
+							"start": 17440,
+							"end": 17840,
+							"speaker": "A"
+						},
+						{
+							"text": "clips,",
+							"start": 17840,
+							"end": 18400,
+							"speaker": "A"
+						},
+						{
+							"text": "you",
+							"start": 18400,
+							"end": 18680,
+							"speaker": "A"
+						},
+						{
+							"text": "edit",
+							"start": 18680,
+							"end": 18960,
+							"speaker": "A"
+						},
+						{
+							"text": "words,",
+							"start": 18960,
+							"end": 19360,
+							"speaker": "A"
+						},
+						{
+							"text": "delete",
+							"start": 19600,
+							"end": 20080,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 20080,
+							"end": 20200,
+							"speaker": "A"
+						},
+						{
+							"text": "sentence,",
+							"start": 20200,
+							"end": 20560,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 20560,
+							"end": 20760,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 20760,
+							"end": 21000,
+							"speaker": "A"
+						},
+						{
+							"text": "cuts,",
+							"start": 21000,
+							"end": 21600,
+							"speaker": "A"
+						},
+						{
+							"text": "split",
+							"start": 21920,
+							"end": 22400,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 22400,
+							"end": 22600,
+							"speaker": "A"
+						},
+						{
+							"text": "thought,",
+							"start": 22600,
+							"end": 22880,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 22960,
+							"end": 23240,
+							"speaker": "A"
+						},
+						{
+							"text": "clip",
+							"start": 23240,
+							"end": 23520,
+							"speaker": "A"
+						},
+						{
+							"text": "splits",
+							"start": 23520,
+							"end": 24000,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 24480,
+							"end": 24880,
+							"speaker": "A"
+						},
+						{
+							"text": "audio",
+							"start": 24880,
+							"end": 25360,
+							"speaker": "A"
+						},
+						{
+							"text": "captions",
+							"start": 25360,
+							"end": 25840,
+							"speaker": "A"
+						},
+						{
+							"text": "always",
+							"start": 25840,
+							"end": 26200,
+							"speaker": "A"
+						},
+						{
+							"text": "stay",
+							"start": 26200,
+							"end": 26440,
+							"speaker": "A"
+						},
+						{
+							"text": "in",
+							"start": 26440,
+							"end": 26600,
+							"speaker": "A"
+						},
+						{
+							"text": "sync.",
+							"start": 26600,
+							"end": 26960,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 400,
+						"end_ms": 15840,
+						"is_gap": false,
+						"transcript": "I spent the weekend thinking about how painful video editing still is. For creators who just want to ship timelines, layers, audio tracks, Premiere Pro, it all adds friction. And that led my team to this idea of text first. AI assisted video editing.",
+						"description": "A young man talks about the difficulties of traditional video editing and introduces a text-based AI-assisted solution while speaking directly to the camera."
+					},
+					{
+						"start_ms": 15840,
+						"end_ms": 16880,
+						"is_gap": true,
+						"transcript": null,
+						"description": "A young man in a white sweater looks directly into the camera as he discusses his vision for a new, text-based video editing tool."
+					},
+					{
+						"start_ms": 16880,
+						"end_ms": 26960,
+						"is_gap": false,
+						"transcript": "Instead of editing clips, you edit words, delete a sentence, the video cuts, split a thought, the clip splits video audio captions always stay in sync.",
+						"description": "A young man explains the concept of a text-based AI video editing tool, where editing the transcript automatically cuts and syncs the video and audio."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_5",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "This video features a young man sharing his thoughts on the complexities of video editing. He explains that traditional editing tools—with their focus on timelines, layers, and audio tracks—often create unnecessary \"friction\" for creators who simply want to publish their work. Filmed in a sideways, 90-degree orientation, the speaker uses his personal reflections from the weekend to set up a problem statement, which he says has led him to a new idea or potential solution to simplify the process for content creators.",
+				"transcription": {
+					"transcript_id": "fe0f30cc-d10c-407b-8275-41776ca448fb",
+					"language_code": "en",
+					"text": "I spent the weekend thinking about how painful video editing still is for creators who just want to ship timelines, layers, audio tracks. It all adds friction. And that led me to this idea.",
+					"segments": [
+						{
+							"text": "I spent the weekend thinking about how painful video editing still is for creators who just want to ship timelines, layers, audio tracks. It all adds friction. And that led me to this idea.",
+							"start": 720,
+							"end": 12720
+						}
+					],
+					"words": [
+						{
+							"text": "I",
+							"start": 720,
+							"end": 840,
+							"speaker": "A"
+						},
+						{
+							"text": "spent",
+							"start": 840,
+							"end": 1080,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 1080,
+							"end": 1240,
+							"speaker": "A"
+						},
+						{
+							"text": "weekend",
+							"start": 1240,
+							"end": 1560,
+							"speaker": "A"
+						},
+						{
+							"text": "thinking",
+							"start": 1560,
+							"end": 1800,
+							"speaker": "A"
+						},
+						{
+							"text": "about",
+							"start": 1800,
+							"end": 2000,
+							"speaker": "A"
+						},
+						{
+							"text": "how",
+							"start": 2000,
+							"end": 2240,
+							"speaker": "A"
+						},
+						{
+							"text": "painful",
+							"start": 2240,
+							"end": 2640,
+							"speaker": "A"
+						},
+						{
+							"text": "video",
+							"start": 2640,
+							"end": 2920,
+							"speaker": "A"
+						},
+						{
+							"text": "editing",
+							"start": 2920,
+							"end": 3360,
+							"speaker": "A"
+						},
+						{
+							"text": "still",
+							"start": 3360,
+							"end": 3680,
+							"speaker": "A"
+						},
+						{
+							"text": "is",
+							"start": 3680,
+							"end": 3880,
+							"speaker": "A"
+						},
+						{
+							"text": "for",
+							"start": 3880,
+							"end": 4080,
+							"speaker": "A"
+						},
+						{
+							"text": "creators",
+							"start": 4080,
+							"end": 4560,
+							"speaker": "A"
+						},
+						{
+							"text": "who",
+							"start": 4560,
+							"end": 4840,
+							"speaker": "A"
+						},
+						{
+							"text": "just",
+							"start": 4840,
+							"end": 5000,
+							"speaker": "A"
+						},
+						{
+							"text": "want",
+							"start": 5000,
+							"end": 5160,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 5160,
+							"end": 5320,
+							"speaker": "A"
+						},
+						{
+							"text": "ship",
+							"start": 5320,
+							"end": 5760,
+							"speaker": "A"
+						},
+						{
+							"text": "timelines,",
+							"start": 6320,
+							"end": 7200,
+							"speaker": "A"
+						},
+						{
+							"text": "layers,",
+							"start": 7440,
+							"end": 8000,
+							"speaker": "A"
+						},
+						{
+							"text": "audio",
+							"start": 8240,
+							"end": 8720,
+							"speaker": "A"
+						},
+						{
+							"text": "tracks.",
+							"start": 8720,
+							"end": 9280,
+							"speaker": "A"
+						},
+						{
+							"text": "It",
+							"start": 9360,
+							"end": 9640,
+							"speaker": "A"
+						},
+						{
+							"text": "all",
+							"start": 9640,
+							"end": 9840,
+							"speaker": "A"
+						},
+						{
+							"text": "adds",
+							"start": 9840,
+							"end": 10160,
+							"speaker": "A"
+						},
+						{
+							"text": "friction.",
+							"start": 10160,
+							"end": 10720,
+							"speaker": "A"
+						},
+						{
+							"text": "And",
+							"start": 11040,
+							"end": 11320,
+							"speaker": "A"
+						},
+						{
+							"text": "that",
+							"start": 11320,
+							"end": 11520,
+							"speaker": "A"
+						},
+						{
+							"text": "led",
+							"start": 11520,
+							"end": 11720,
+							"speaker": "A"
+						},
+						{
+							"text": "me",
+							"start": 11720,
+							"end": 11880,
+							"speaker": "A"
+						},
+						{
+							"text": "to",
+							"start": 11880,
+							"end": 12040,
+							"speaker": "A"
+						},
+						{
+							"text": "this",
+							"start": 12040,
+							"end": 12240,
+							"speaker": "A"
+						},
+						{
+							"text": "idea.",
+							"start": 12240,
+							"end": 12720,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 720,
+						"end_ms": 12720,
+						"is_gap": false,
+						"transcript": "I spent the weekend thinking about how painful video editing still is for creators who just want to ship timelines, layers, audio tracks. It all adds friction. And that led me to this idea.",
+						"description": "A young man reflects on the complexities of video editing and how these challenges have inspired a new idea."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_6",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "In this vertical selfie-style video, the speaker is reflecting on the last day of the \"Stand Dot Store Hackathon\". They note that the room is filled with excitement and exhaustion as the three-day event comes to an end. The speaker mentions that the goal was to build something real for creators that they could actually use, rather than a demo or a simple concept. The video ends abruptly after the speaker's second iteration of their goal for the weekend.",
+				"transcription": {
+					"transcript_id": "7c3d7b9b-a3de-435f-a666-501562095356",
+					"language_code": "en",
+					"text": "Hey, guys. It's Sunday, and it's the third and last day of the Stand Store hackathon. You can kind feel it in the room. Everyone's filled with half with excitement and half with exhaustion. Going into this weekend, the goal was simple. Going into this weekend, the goal was simple. Build something that creators would actually use. Not a demo, not a concept, just something real.",
+					"segments": [
+						{
+							"text": "Hey, guys. It's Sunday, and it's the third and last day of the Stand Store hackathon. You can kind feel it in the room. Everyone's filled with half with excitement and half with exhaustion.",
+							"start": 1280,
+							"end": 11440
+						},
+						{
+							"text": "Going into this weekend, the goal was simple.",
+							"start": 12320,
+							"end": 14960
+						},
+						{
+							"text": "Going into this weekend, the goal was simple.",
+							"start": 17120,
+							"end": 19760
+						},
+						{
+							"text": "Build something that creators would actually use. Not a demo, not a concept, just something real.",
+							"start": 21360,
+							"end": 26880
+						}
+					],
+					"words": [
+						{
+							"text": "Hey,",
+							"start": 1280,
+							"end": 1480,
+							"speaker": "A"
+						},
+						{
+							"text": "guys.",
+							"start": 1480,
+							"end": 1720,
+							"speaker": "A"
+						},
+						{
+							"text": "It's",
+							"start": 1720,
+							"end": 1960,
+							"speaker": "A"
+						},
+						{
+							"text": "Sunday,",
+							"start": 1960,
+							"end": 2240,
+							"speaker": "A"
+						},
+						{
+							"text": "and",
+							"start": 2320,
+							"end": 2680,
+							"speaker": "A"
+						},
+						{
+							"text": "it's",
+							"start": 2680,
+							"end": 3000,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 3000,
+							"end": 3160,
+							"speaker": "A"
+						},
+						{
+							"text": "third",
+							"start": 3160,
+							"end": 3400,
+							"speaker": "A"
+						},
+						{
+							"text": "and",
+							"start": 3400,
+							"end": 3680,
+							"speaker": "A"
+						},
+						{
+							"text": "last",
+							"start": 3680,
+							"end": 3920,
+							"speaker": "A"
+						},
+						{
+							"text": "day",
+							"start": 3920,
+							"end": 4160,
+							"speaker": "A"
+						},
+						{
+							"text": "of",
+							"start": 4160,
+							"end": 4320,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 4320,
+							"end": 4480,
+							"speaker": "A"
+						},
+						{
+							"text": "Stand",
+							"start": 4480,
+							"end": 4800,
+							"speaker": "A"
+						},
+						{
+							"text": "Store",
+							"start": 4880,
+							"end": 5280,
+							"speaker": "A"
+						},
+						{
+							"text": "hackathon.",
+							"start": 5280,
+							"end": 5920,
+							"speaker": "A"
+						},
+						{
+							"text": "You",
+							"start": 6320,
+							"end": 6600,
+							"speaker": "A"
+						},
+						{
+							"text": "can",
+							"start": 6600,
+							"end": 6760,
+							"speaker": "A"
+						},
+						{
+							"text": "kind",
+							"start": 6760,
+							"end": 6880,
+							"speaker": "A"
+						},
+						{
+							"text": "feel",
+							"start": 7000,
+							"end": 7160,
+							"speaker": "A"
+						},
+						{
+							"text": "it",
+							"start": 7160,
+							"end": 7280,
+							"speaker": "A"
+						},
+						{
+							"text": "in",
+							"start": 7280,
+							"end": 7400,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 7400,
+							"end": 7520,
+							"speaker": "A"
+						},
+						{
+							"text": "room.",
+							"start": 7520,
+							"end": 7760,
+							"speaker": "A"
+						},
+						{
+							"text": "Everyone's",
+							"start": 8000,
+							"end": 8480,
+							"speaker": "A"
+						},
+						{
+							"text": "filled",
+							"start": 8480,
+							"end": 8680,
+							"speaker": "A"
+						},
+						{
+							"text": "with",
+							"start": 8680,
+							"end": 8960,
+							"speaker": "A"
+						},
+						{
+							"text": "half",
+							"start": 8960,
+							"end": 9280,
+							"speaker": "A"
+						},
+						{
+							"text": "with",
+							"start": 9280,
+							"end": 9480,
+							"speaker": "A"
+						},
+						{
+							"text": "excitement",
+							"start": 9480,
+							"end": 10000,
+							"speaker": "A"
+						},
+						{
+							"text": "and",
+							"start": 10000,
+							"end": 10200,
+							"speaker": "A"
+						},
+						{
+							"text": "half",
+							"start": 10200,
+							"end": 10400,
+							"speaker": "A"
+						},
+						{
+							"text": "with",
+							"start": 10400,
+							"end": 10640,
+							"speaker": "A"
+						},
+						{
+							"text": "exhaustion.",
+							"start": 10640,
+							"end": 11440,
+							"speaker": "A"
+						},
+						{
+							"text": "Going",
+							"start": 12320,
+							"end": 12640,
+							"speaker": "A"
+						},
+						{
+							"text": "into",
+							"start": 12640,
+							"end": 12880,
+							"speaker": "A"
+						},
+						{
+							"text": "this",
+							"start": 12880,
+							"end": 13080,
+							"speaker": "A"
+						},
+						{
+							"text": "weekend,",
+							"start": 13080,
+							"end": 13520,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 13760,
+							"end": 14040,
+							"speaker": "A"
+						},
+						{
+							"text": "goal",
+							"start": 14040,
+							"end": 14280,
+							"speaker": "A"
+						},
+						{
+							"text": "was",
+							"start": 14280,
+							"end": 14480,
+							"speaker": "A"
+						},
+						{
+							"text": "simple.",
+							"start": 14480,
+							"end": 14960,
+							"speaker": "A"
+						},
+						{
+							"text": "Going",
+							"start": 17120,
+							"end": 17480,
+							"speaker": "A"
+						},
+						{
+							"text": "into",
+							"start": 17480,
+							"end": 17760,
+							"speaker": "A"
+						},
+						{
+							"text": "this",
+							"start": 17760,
+							"end": 17960,
+							"speaker": "A"
+						},
+						{
+							"text": "weekend,",
+							"start": 17960,
+							"end": 18400,
+							"speaker": "A"
+						},
+						{
+							"text": "the",
+							"start": 18560,
+							"end": 18840,
+							"speaker": "A"
+						},
+						{
+							"text": "goal",
+							"start": 18840,
+							"end": 19080,
+							"speaker": "A"
+						},
+						{
+							"text": "was",
+							"start": 19080,
+							"end": 19280,
+							"speaker": "A"
+						},
+						{
+							"text": "simple.",
+							"start": 19280,
+							"end": 19760,
+							"speaker": "A"
+						},
+						{
+							"text": "Build",
+							"start": 21360,
+							"end": 21720,
+							"speaker": "A"
+						},
+						{
+							"text": "something",
+							"start": 21720,
+							"end": 21960,
+							"speaker": "A"
+						},
+						{
+							"text": "that",
+							"start": 21960,
+							"end": 22160,
+							"speaker": "A"
+						},
+						{
+							"text": "creators",
+							"start": 22160,
+							"end": 22600,
+							"speaker": "A"
+						},
+						{
+							"text": "would",
+							"start": 22600,
+							"end": 22760,
+							"speaker": "A"
+						},
+						{
+							"text": "actually",
+							"start": 22760,
+							"end": 23000,
+							"speaker": "A"
+						},
+						{
+							"text": "use.",
+							"start": 23000,
+							"end": 23360,
+							"speaker": "A"
+						},
+						{
+							"text": "Not",
+							"start": 24000,
+							"end": 24280,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 24280,
+							"end": 24440,
+							"speaker": "A"
+						},
+						{
+							"text": "demo,",
+							"start": 24440,
+							"end": 24880,
+							"speaker": "A"
+						},
+						{
+							"text": "not",
+							"start": 24960,
+							"end": 25240,
+							"speaker": "A"
+						},
+						{
+							"text": "a",
+							"start": 25240,
+							"end": 25400,
+							"speaker": "A"
+						},
+						{
+							"text": "concept,",
+							"start": 25400,
+							"end": 25920,
+							"speaker": "A"
+						},
+						{
+							"text": "just",
+							"start": 26000,
+							"end": 26280,
+							"speaker": "A"
+						},
+						{
+							"text": "something",
+							"start": 26280,
+							"end": 26520,
+							"speaker": "A"
+						},
+						{
+							"text": "real.",
+							"start": 26520,
+							"end": 26880,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 0,
+						"end_ms": 1280,
+						"is_gap": true,
+						"transcript": null,
+						"description": "The speaker sits and looks into the camera in a vertical selfie-style shot."
+					},
+					{
+						"start_ms": 1280,
+						"end_ms": 11440,
+						"is_gap": false,
+						"transcript": "Hey, guys. It's Sunday, and it's the third and last day of the Stand Store hackathon. You can kind feel it in the room. Everyone's filled with half with excitement and half with exhaustion.",
+						"description": "The speaker provides an update on the final day of the Stand Dot Store Hackathon, detailing the progress and atmosphere of the event."
+					},
+					{
+						"start_ms": 12320,
+						"end_ms": 14960,
+						"is_gap": false,
+						"transcript": "Going into this weekend, the goal was simple.",
+						"description": "The speaker starts by yawning and then begins explaining how the goal for the weekend was simple."
+					},
+					{
+						"start_ms": 14960,
+						"end_ms": 17120,
+						"is_gap": true,
+						"transcript": null,
+						"description": "In this vertical selfie-style video, the speaker begins to explain the goal of the hackathon before the video cuts off."
+					},
+					{
+						"start_ms": 17120,
+						"end_ms": 19760,
+						"is_gap": false,
+						"transcript": "Going into this weekend, the goal was simple.",
+						"description": "A person talks to the camera, stating that their goal for the weekend was simple."
+					},
+					{
+						"start_ms": 19760,
+						"end_ms": 21360,
+						"is_gap": true,
+						"transcript": null,
+						"description": "A young man speaks directly into the camera in a vertical selfie-style video, reflecting on his goals and experiences on the final day of a hackathon."
+					},
+					{
+						"start_ms": 21360,
+						"end_ms": 26880,
+						"is_gap": false,
+						"transcript": "Build something that creators would actually use. Not a demo, not a concept, just something real.",
+						"description": "A young man is seen speaking directly to the camera about his goals for the hackathon weekend."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_7",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "The video features a young man with dark hair recording himself from a low-angle perspective. He wears a white sweatshirt over a grey polo shirt and has a silver watch on his left wrist. Throughout the short, silent clip, there is no speech. The man simply looks into the camera, briefly touches his chin with his hand in a posing gesture, and maintains a neutral facial expression.",
+				"transcription": {
+					"transcript_id": "ab424c92-f8d0-4a12-a621-8881253d23b8",
+					"language_code": "en",
+					"text": "",
+					"segments": [],
+					"words": []
+				},
+				"clips": [
+					{
+						"start_ms": 0,
+						"end_ms": 3398,
+						"is_gap": true,
+						"transcript": null,
+						"description": "A young man looks into the camera and briefly touches his chin with his hand while maintaining a neutral expression."
+					}
+				]
+			}
+		},
+		{
+			"clip_id": "clip_8",
+			"success": true,
+			"error": null,
+			"result": {
+				"summary": "The video provides a casual, handheld walkthrough of a modern, high-tech office space. It captures a typical workday, showing several employees at their workstations equipped with multiple monitors, laptops, and various office supplies. As the camera pans through the room, the viewer sees different desk setups and a bright, well-lit environment with large windows. The background audio consists of muffled office chatter and ambient noise, reinforcing the atmosphere of a busy and collaborative professional setting.",
+				"transcription": {
+					"transcript_id": "e38592e0-616a-4536-833b-d5b83c52e31e",
+					"language_code": "en",
+					"text": "models oriented.",
+					"segments": [
+						{
+							"text": "models",
+							"start": 800,
+							"end": 1360
+						},
+						{
+							"text": "oriented.",
+							"start": 3280,
+							"end": 4080
+						}
+					],
+					"words": [
+						{
+							"text": "models",
+							"start": 800,
+							"end": 1360,
+							"speaker": "A"
+						},
+						{
+							"text": "oriented.",
+							"start": 3280,
+							"end": 4080,
+							"speaker": "A"
+						}
+					]
+				},
+				"clips": [
+					{
+						"start_ms": 800,
+						"end_ms": 1360,
+						"is_gap": false,
+						"transcript": "models",
+						"description": "This video clip shows people working in the office."
+					},
+					{
+						"start_ms": 1360,
+						"end_ms": 3280,
+						"is_gap": true,
+						"transcript": null,
+						"description": "The video shows a quick, panning shot of a modern office space, capturing employees at their workstations with multiple monitors and a bright window in the background."
+					},
+					{
+						"start_ms": 3280,
+						"end_ms": 4080,
+						"is_gap": false,
+						"transcript": "oriented.",
+						"description": "The video provides a handheld walkthrough of a modern office, showing various desks equipped with computer monitors and equipment."
+					}
+				]
+			}
+		}
+	]
+}

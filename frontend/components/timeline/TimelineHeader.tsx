@@ -1,0 +1,142 @@
+'use client';
+
+import React from 'react';
+import { usePlayer } from '@/contexts/PlayerContext';
+import { useEditor } from '@/contexts/EditorContext';
+import EffectsDropdown from './EffectsDropdown';
+
+function formatTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  const ms = Math.floor((seconds % 1) * 100);
+  return `${mins}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+}
+
+interface TimelineHeaderProps {
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  zoom: number;
+}
+
+export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHeaderProps) {
+  const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
+  const { addLayer, autoGenerateCaptions, editData } = useEditor();
+
+  const handlePrevious = () => seek(Math.max(0, currentTime - 5));
+  const handleNext = () => seek(Math.min(duration, currentTime + 5));
+
+  const handleAutoGenerateCaptions = () => {
+    // Find the first effects layer or create one
+    const effectsLayer = editData.layers.find(l => l.type === 'effects');
+    if (effectsLayer) {
+      autoGenerateCaptions(effectsLayer.id);
+    } else {
+      // Create a new effects layer first
+      addLayer('effects');
+      // Wait a tick for state to update, then add captions
+      setTimeout(() => {
+        const newEffectsLayer = editData.layers.find(l => l.type === 'effects');
+        if (newEffectsLayer) {
+          autoGenerateCaptions(newEffectsLayer.id);
+        }
+      }, 100);
+    }
+  };
+
+  return (
+    <div className="h-12 bg-[#1a1a1a] border-b border-gray-700 flex items-center px-4 gap-4">
+      <div className="flex items-center gap-2">
+        <button
+          onClick={handlePrevious}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors"
+          title="Previous (5s back)"
+        >
+          <svg className="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z" />
+          </svg>
+        </button>
+        <button
+          onClick={isPlaying ? pause : play}
+          className="w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 flex items-center justify-center transition-colors"
+          title={isPlaying ? 'Pause' : 'Play'}
+        >
+          {isPlaying ? (
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
+        </button>
+        <button
+          onClick={handleNext}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors"
+          title="Next (5s forward)"
+        >
+          <svg className="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+          </svg>
+        </button>
+      </div>
+      <div className="flex items-center gap-2 text-sm text-gray-300">
+        <span className="font-mono">{formatTime(currentTime)}</span>
+        <span className="text-gray-500">/</span>
+        <span className="font-mono text-gray-500">{formatTime(duration)}</span>
+      </div>
+
+      {/* Add Effects Layer and Add Effect buttons */}
+      <div className="flex items-center gap-2 ml-4">
+        <button
+          onClick={() => addLayer('effects')}
+          className="px-3 py-1.5 text-xs rounded bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-600/40 transition-colors flex items-center gap-1.5"
+          title="Add effects layer"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Effect Layer</span>
+        </button>
+
+        <EffectsDropdown />
+
+        <button
+          onClick={handleAutoGenerateCaptions}
+          className="px-3 py-1.5 text-xs rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-600/40 transition-colors flex items-center gap-1.5"
+          title="Auto-generate captions from transcript"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+          </svg>
+          <span>Auto Captions</span>
+        </button>
+      </div>
+
+      <div className="flex-1" />
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onZoomOut}
+          disabled={zoom <= 2.5}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          title="Zoom out"
+        >
+          <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+          </svg>
+        </button>
+        <span className="text-xs text-gray-400 font-mono w-12 text-center">{((zoom / 5.0) * 100).toFixed(0)}%</span>
+        <button
+          onClick={onZoomIn}
+          disabled={zoom >= 25.0}
+          className="w-8 h-8 rounded hover:bg-gray-700 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          title="Zoom in"
+        >
+          <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}

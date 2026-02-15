@@ -1,14 +1,21 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcripts";
+import { AdobeVoiceEnhancer, extractAudioFromVideo, VoiceEnhancementError } from "@/lib/voice-enhancement";
 
 interface UploadedFile {
   id: string;
   file: File;
   preview: string;
-  status: "pending" | "uploading" | "success" | "error";
+  status: "pending" | "uploading" | "transcribing" | "success" | "error";
   url?: string;
   duration?: number;
+  transcript?: TranscriptData;
+  transcriptProgress?: string;
+  enhancementStatus?: "idle" | "enhancing" | "enhanced" | "error";
+  enhancementProgress?: string;
+  enhancedAudioUrl?: string;
 }
 
 interface VideoUploadProps {
@@ -17,6 +24,9 @@ interface VideoUploadProps {
   maxSizeMB?: number;
   isOpen?: boolean;
   onClose?: () => void;
+  onVideoUploaded?: (file: File, duration: number, videoUrl: string) => void;
+  onTranscriptReady?: (videoId: string, transcript: TranscriptData) => void;
+  onAudioEnhanced?: (videoId: string, enhancedAudioUrl: string) => void;
 }
 
 export default function VideoUpload({
@@ -25,11 +35,40 @@ export default function VideoUpload({
   maxSizeMB = 500,
   isOpen = true,
   onClose,
+  onVideoUploaded,
+  onTranscriptReady,
+  onAudioEnhanced,
 }: VideoUploadProps) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageSize, setStorageSize] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasLoadedRef = useRef(false);
+
+  // Load stored videos from localStorage on mount (only once)
+  useEffect(() => {
+    if (hasLoadedRef.current || !isOpen) return;
+    hasLoadedRef.current = true;
+
+    const storedVideos = transcriptStorage.getAll();
+    const loadedFiles: UploadedFile[] = storedVideos.map((video) => ({
+      id: video.id,
+      file: new File([], video.fileName), // Placeholder file object
+      preview: video.preview,
+      status: video.transcript ? "success" : "pending",
+      url: video.videoUrl,
+      duration: video.duration,
+      transcript: video.transcript,
+    }));
+    setFiles(loadedFiles);
+    setStorageSize(transcriptStorage.getStorageSize());
+  }, [isOpen]);
+
+  // Update storage size whenever files change
+  useEffect(() => {
+    setStorageSize(transcriptStorage.getStorageSize());
+  }, [files]);
 
   const validateFile = (file: File): string | null => {
     // Check if file is a video
@@ -111,14 +150,32 @@ export default function VideoUpload({
         try {
           const { preview, duration } = await createPreview(file);
           const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-          
+
+          // Create a blob URL for the video
+          const videoUrl = URL.createObjectURL(file);
+
           newFiles.push({
             id,
             file,
             preview,
-            status: "pending",
+            status: "success", // Changed from "pending" - skip backend upload for voice enhancement
             duration,
+            url: videoUrl,
           });
+
+          // Save to localStorage
+          transcriptStorage.save({
+            id,
+            fileName: file.name,
+            duration,
+            videoUrl,
+            preview,
+          });
+
+          // Call the callback with the video information
+          if (onVideoUploaded && duration) {
+            onVideoUploaded(file, duration, videoUrl);
+          }
         } catch (err) {
           setError(`Failed to process ${file.name}`);
         }
@@ -126,13 +183,191 @@ export default function VideoUpload({
 
       if (newFiles.length > 0) {
         setFiles((prev) => [...prev, ...newFiles]);
-        // Auto-upload new files
-        newFiles.forEach((uploadFile) => uploadFileToEndpoint(uploadFile));
+        // Skip backend upload - files are ready for voice enhancement immediately
+        // Uncomment below if you want to enable backend upload + transcription:
+        // newFiles.forEach((uploadFile) => {
+        //   uploadFileToEndpoint(uploadFile);
+        // });
       }
     },
     [files.length, maxFiles, maxSizeMB]
   );
 
+  const enhanceAudio = async (uploadFile: UploadedFile) => {
+    console.log("[enhanceAudio] ========== ENHANCEMENT STARTED ==========");
+    console.log("[enhanceAudio] File:", uploadFile.file.name, "Size:", uploadFile.file.size);
+
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === uploadFile.id
+          ? { ...f, enhancementStatus: "enhancing", enhancementProgress: "Extracting audio from video..." }
+          : f
+      )
+    );
+
+    try {
+      console.log("[enhanceAudio] Starting audio extraction...");
+      // Extract audio from video
+      const audioFile = await extractAudioFromVideo(uploadFile.file);
+      console.log("[enhanceAudio] Audio extracted successfully:", audioFile.name, audioFile.size);
+
+      // Create Adobe client and enhance
+      console.log("[enhanceAudio] Creating Adobe Voice Enhancer client...");
+      const enhancer = new AdobeVoiceEnhancer();
+
+      console.log("[enhanceAudio] Starting Adobe enhancement process...");
+      const enhancedBlob = await enhancer.enhance(audioFile, (message) => {
+        console.log("[enhanceAudio] Progress update:", message);
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === uploadFile.id ? { ...f, enhancementProgress: message } : f
+          )
+        );
+      });
+
+      console.log("[enhanceAudio] Enhancement complete! Blob size:", enhancedBlob.size);
+
+      // Save to server (public/audios directory)
+      console.log("[enhanceAudio] Saving to server...");
+      const saveFormData = new FormData();
+      const enhancedFilename = `${uploadFile.file.name.replace(/\.[^/.]+$/, "")}_enhanced.wav`;
+      saveFormData.append('file', enhancedBlob, enhancedFilename);
+      saveFormData.append('filename', enhancedFilename);
+
+      const saveResponse = await fetch('/api/save-audio', {
+        method: 'POST',
+        body: saveFormData,
+      });
+
+      if (!saveResponse.ok) {
+        throw new Error('Failed to save enhanced audio to server');
+      }
+
+      const { url: publicUrl } = await saveResponse.json();
+      console.log("[enhanceAudio] Saved to:", publicUrl);
+
+      // Trigger download
+      console.log("[enhanceAudio] Triggering download...");
+      const a = document.createElement("a");
+      a.href = publicUrl;
+      a.download = enhancedFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                enhancementStatus: "enhanced",
+                enhancedAudioUrl: publicUrl, // Store public URL instead of blob URL
+                enhancementProgress: undefined,
+              }
+            : f
+        )
+      );
+
+      // Notify parent component that audio enhancement is complete
+      if (onAudioEnhanced) {
+        onAudioEnhanced(uploadFile.id, publicUrl);
+      }
+
+      console.log("[enhanceAudio] ========== ENHANCEMENT SUCCESS ==========");
+    } catch (error) {
+      console.error("[enhanceAudio] ========== ENHANCEMENT FAILED ==========");
+      console.error("[enhanceAudio] Enhancement error:", error);
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                enhancementStatus: "error",
+                enhancementProgress: undefined,
+              }
+            : f
+        )
+      );
+
+      if (error instanceof VoiceEnhancementError) {
+        setError(`Voice enhancement failed: ${error.message}`);
+      } else {
+        setError(`Failed to enhance audio: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  };
+
+  const transcribeVideo = async (uploadFile: UploadedFile) => {
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === uploadFile.id
+          ? { ...f, status: "transcribing", transcriptProgress: "Uploading to AssemblyAI..." }
+          : f
+      )
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile.file);
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? { ...f, transcriptProgress: "Transcribing audio..." }
+            : f
+        )
+      );
+
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Transcription failed: ${response.statusText}`);
+      }
+
+      const transcriptData: TranscriptData = await response.json();
+
+      // Save transcript to localStorage
+      transcriptStorage.updateTranscript(uploadFile.id, transcriptData);
+
+      // Call the callback with transcript data
+      if (onTranscriptReady) {
+        onTranscriptReady(uploadFile.id, transcriptData);
+      }
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                status: "success",
+                transcript: transcriptData,
+                transcriptProgress: undefined,
+              }
+            : f
+        )
+      );
+    } catch (error) {
+      console.error("Transcription error:", error);
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                status: "error",
+                transcriptProgress: undefined,
+              }
+            : f
+        )
+      );
+      setError(`Failed to transcribe ${uploadFile.file.name}`);
+    }
+  };
+
+  // Disabled backend upload - kept for future use if needed
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const uploadFileToEndpoint = async (uploadFile: UploadedFile) => {
     setFiles((prev) =>
       prev.map((f) =>
@@ -154,7 +389,7 @@ export default function VideoUpload({
       }
 
       const data = await response.json();
-      
+
       setFiles((prev) =>
         prev.map((f) =>
           f.id === uploadFile.id
@@ -162,6 +397,9 @@ export default function VideoUpload({
             : f
         )
       );
+
+      // Start transcription after successful upload
+      transcribeVideo(uploadFile);
     } catch (error) {
       setFiles((prev) =>
         prev.map((f) =>
@@ -212,6 +450,8 @@ export default function VideoUpload({
   };
 
   const handleRemoveFile = (id: string) => {
+    // Delete from localStorage
+    transcriptStorage.delete(id);
     setFiles((prev) => prev.filter((f) => f.id !== id));
   };
 
@@ -225,10 +465,23 @@ export default function VideoUpload({
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const formatStorageSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const handleClearAll = () => {
+    if (confirm("Clear all stored videos and transcripts?")) {
+      transcriptStorage.clear();
+      setFiles([]);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-modal="video-upload">
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -239,28 +492,44 @@ export default function VideoUpload({
       <div className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#2a2a2a]">
-          <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
-              aria-label="Close"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+          <div className="flex items-center gap-4">
+            <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
+            <div className="text-xs text-gray-400">
+              Storage: {formatStorageSize(storageSize)}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {files.length > 0 && (
+              <button
+                onClick={handleClearAll}
+                className="text-xs text-gray-400 hover:text-red-400 transition-colors px-3 py-1 rounded hover:bg-[#2a2a2a]"
+                title="Clear all videos"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          )}
+                Clear All
+              </button>
+            )}
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
+                aria-label="Close"
+              >
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -359,7 +628,19 @@ export default function VideoUpload({
                     <div className="text-white text-sm">Uploading...</div>
                   </div>
                 )}
-                
+
+                {uploadFile.status === "transcribing" && (
+                  <div className="absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center p-2">
+                    <div className="text-white text-sm mb-2 text-center">
+                      {uploadFile.transcriptProgress || "Transcribing..."}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
+                      <div className="h-full bg-blue-500 animate-pulse" style={{ width: "100%" }} />
+                    </div>
+                  </div>
+                )}
+
                 {uploadFile.status === "error" && (
                   <div className="absolute inset-0 bg-red-500 bg-opacity-75 flex items-center justify-center">
                     <div className="text-white text-sm text-center px-2">Error</div>
@@ -384,6 +665,59 @@ export default function VideoUpload({
                   </div>
                 )}
 
+                {/* Enhance Audio Button */}
+                {uploadFile.status === "success" && uploadFile.enhancementStatus !== "enhancing" && (
+                  <button
+                    onClick={() => enhanceAudio(uploadFile)}
+                    className="absolute top-2 left-2 bg-purple-500/90 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-purple-600 transition-colors shadow-lg z-10"
+                    title={uploadFile.enhancementStatus === "enhanced" ? "Audio enhanced" : "Enhance audio"}
+                    disabled={uploadFile.enhancementStatus === "enhanced"}
+                  >
+                    {uploadFile.enhancementStatus === "enhanced" ? (
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                )}
+
+                {/* Enhancement Progress Overlay */}
+                {uploadFile.enhancementStatus === "enhancing" && (
+                  <div className="absolute inset-0 bg-purple-900/75 flex flex-col items-center justify-center p-2 z-20">
+                    <div className="text-white text-sm mb-2 text-center">
+                      {uploadFile.enhancementProgress || "Enhancing audio..."}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-500 animate-pulse" style={{ width: "100%" }} />
+                    </div>
+                  </div>
+                )}
+
                 {/* Remove Button (X) */}
                 <button
                   onClick={() => handleRemoveFile(uploadFile.id)}
@@ -405,9 +739,18 @@ export default function VideoUpload({
                   </svg>
                 </button>
 
-                {/* File Name */}
-                <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm text-white text-xs p-2 truncate">
-                  {uploadFile.file.name}
+                {/* File Name and Transcript */}
+                <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-sm text-white text-xs">
+                  <div className="p-2 border-b border-gray-600 truncate font-medium">
+                    {uploadFile.file.name}
+                  </div>
+                  {uploadFile.transcript && (
+                    <div className="p-2 max-h-16 overflow-hidden text-gray-300 leading-tight">
+                      <div className="line-clamp-3">
+                        {uploadFile.transcript.text}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
