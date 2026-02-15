@@ -152,7 +152,7 @@ export class AudioPlaybackManager {
       });
 
       // Seek to correct position
-      if (Math.abs(audio.currentTime - sourceTime) > 0.1) {
+      if (Math.abs(audio.currentTime - sourceTime) > 0.3) {
         audio.currentTime = sourceTime;
       }
     }
@@ -197,8 +197,8 @@ export class AudioPlaybackManager {
 
     // Handle playback
     if (isPlaying) {
-      // Sync check - if audio is more than 0.1s off, resync
-      if (Math.abs(audio.currentTime - sourceTime) > 0.1) {
+      // Sync check - if audio drifts too far, resync
+      if (Math.abs(audio.currentTime - sourceTime) > 0.3) {
         audio.currentTime = sourceTime;
       }
 

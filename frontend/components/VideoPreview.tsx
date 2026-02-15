@@ -15,14 +15,22 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const videoDurationsRef = useRef<Map<string, number>>(new Map()); // Track actual video durations
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
-  const lastTimeRef = useRef<number>(0);
   const renderTimeRef = useRef<number>(0);
   const exportingRef = useRef<boolean>(false);
   const audioManagerRef = useRef<AudioPlaybackManager | null>(null);
   const thumbnailGenerationInProgressRef = useRef<Set<string>>(new Set()); // Track which segments are generating thumbnails
+  const isPlayingRef = useRef(false);
+  const playbackInfoRef = useRef<{
+    clipStart: number;
+    clipEnd: number;
+    sourceStartPlusTrim: number;
+  } | null>(null);
 
-  const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
+  const { currentTime, isPlaying, renderSurface, seek: playerSeek, seekVersion, reportPlaybackTime, pause, duration } = usePlayer();
   const { getActiveClip, getActiveEffects, getSegment, editData, updateSegment } = useEditor();
+
+  // Keep ref in sync for use in RAF callbacks
+  isPlayingRef.current = isPlaying;
 
   const width = 540;
   const height = 960;
@@ -262,19 +270,20 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [editData]);
 
-  // Update audio playback during playback
+  // Sync audio on play/pause/seek state changes (not on every playback time update)
   useEffect(() => {
     if (!audioManagerRef.current) return;
-
-    const activeClip = getActiveClip(currentTime);
-    audioManagerRef.current.update(currentTime, isPlaying, activeClip);
+    audioManagerRef.current.update(currentTime, isPlaying, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTime, isPlaying]);
+  }, [isPlaying, seekVersion]);
 
-  // Keep render time ref in sync with currentTime for non-export rendering
+  // Keep render time ref in sync with currentTime when paused (for scrubbing)
+  // During playback, the render loop updates renderTimeRef from the video element
   useLayoutEffect(() => {
-    renderTimeRef.current = currentTime;
-  }, [currentTime]);
+    if (!isPlaying) {
+      renderTimeRef.current = currentTime;
+    }
+  }, [currentTime, isPlaying]);
 
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
@@ -317,9 +326,10 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       if (video.readyState < video.HAVE_CURRENT_DATA) return;
 
       // Verify video is at correct position (within 0.05s tolerance)
+      // During playback, skip this for the actively-playing video (it advances
+      // naturally), but still seek any other video (e.g. B-roll on another layer)
       const timeDiff = Math.abs(video.currentTime - expectedSourceTime);
-      if (timeDiff > 0.05 && !isPlaying) {
-        // If paused and video is not at correct position, seek it
+      if (timeDiff > 0.05 && (!isPlaying || video !== activeVideoRef.current)) {
         video.currentTime = Math.min(expectedSourceTime, videoDuration - 0.01);
         return; // Don't render this frame, wait for seek to complete
       }
@@ -484,14 +494,28 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     };
   }, [renderSurface, seek, renderFrame]);
 
-  // Handle playback state and time synchronization
+  // Handle playback state: start/stop video based on isPlaying and seekVersion
+  // During playback, the video element is the authoritative clock — no RAF-based
+  // time advancement. This eliminates the dual-clock feedback loop that caused
+  // stuttering and aggressive resyncing.
   useEffect(() => {
+    if (!isPlaying) {
+      // Paused - stop all videos
+      videoPoolRef.current.forEach(v => { if (!v.paused) v.pause(); });
+      activeVideoRef.current = null;
+      playbackInfoRef.current = null;
+      return;
+    }
+
+    // Playing - find active clip and start video playback
     const activeClip = getActiveClip(currentTime);
 
     if (!activeClip) {
-      // No active clip - pause all videos
-      videoPoolRef.current.forEach(v => v.pause());
+      // No clip at current time - stop playback
+      videoPoolRef.current.forEach(v => { if (!v.paused) v.pause(); });
       activeVideoRef.current = null;
+      playbackInfoRef.current = null;
+      pause();
       return;
     }
 
@@ -501,122 +525,123 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const video = videoPoolRef.current.get(segment.id);
     if (!video) return;
 
-    // Calculate exact source time for this clip at current timeline position
-    // Account for trimStart: where we start within the segment
+    // Calculate source time for this clip at current timeline position
     const trimStart = activeClip.trimStart ?? 0;
     const progressThroughClip = currentTime - activeClip.timelineStart;
     const sourceTime = segment.sourceStart + trimStart + progressThroughClip;
-
-    // Get actual video duration
     const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
 
-    // Check if source time is valid
-    const sourceTimeValid = sourceTime < videoDuration;
-
-    // Check if video element changed (switching between segments)
-    const videoChanged = activeVideoRef.current !== video;
-    const needsSeek = sourceTimeValid && (
-      videoChanged ||
-      (!isPlaying && Math.abs(currentTime - lastTimeRef.current) > 0.5) ||
-      Math.abs(video.currentTime - sourceTime) > 0.1
-    );
-
-    if (needsSeek) {
-      // Force video to exact position (clamped to valid range)
-      const clampedSourceTime = Math.min(sourceTime, videoDuration - 0.01);
-      video.currentTime = clampedSourceTime;
-      lastTimeRef.current = currentTime;
-    } else if (!sourceTimeValid && isPlaying) {
-      // We're trying to play beyond video duration - pause
-      console.warn(`⚠️  Cannot play ${activeClip.id}: source time ${sourceTime.toFixed(2)}s exceeds video duration ${videoDuration.toFixed(2)}s`);
-      video.pause();
+    if (sourceTime >= videoDuration) {
+      // Beyond video duration - cannot play
+      return;
     }
 
-    // Update active video reference
-    if (videoChanged) {
-      // Pause the old video before switching
-      if (activeVideoRef.current && !activeVideoRef.current.paused) {
-        activeVideoRef.current.pause();
-      }
-      activeVideoRef.current = video;
-    }
+    // Pause all other videos
+    videoPoolRef.current.forEach(v => { if (v !== video && !v.paused) v.pause(); });
 
-    // Handle play/pause
-    if (isPlaying) {
-      // Ensure all other videos are paused
-      videoPoolRef.current.forEach(v => {
-        if (v !== video && !v.paused) v.pause();
-      });
+    // Seek video to correct position and play
+    const clampedSourceTime = Math.min(sourceTime, videoDuration - 0.01);
+    video.currentTime = clampedSourceTime;
+    video.play().catch(() => {});
+    activeVideoRef.current = video;
 
-      // Play current video
-      if (video.paused) {
-        video.play().catch(() => {});
-      }
+    // Store clip info for the render loop (video time -> timeline time conversion)
+    const clipStart = activeClip.timelineStart;
+    const clipEnd = activeClip.timelineEnd;
+    const sourceStartPlusTrim = segment.sourceStart + trimStart;
 
-      // Set up timeupdate listener with captured segment/clip references
-      const clipId = activeClip.id;
-      const segmentId = segment.id;
-      const clipStart = activeClip.timelineStart;
-      const clipEnd = activeClip.timelineEnd;
-      const segmentStart = segment.sourceStart;
-      const clipTrimStart = activeClip.trimStart ?? 0;
+    playbackInfoRef.current = {
+      clipStart,
+      clipEnd,
+      sourceStartPlusTrim,
+    };
 
-      const handleTimeUpdate = () => {
-        // Only process if this is still the active video
-        if (activeVideoRef.current !== video) {
-          console.log(`⚠️  timeupdate from inactive video (segment: ${segmentId})`);
-          return;
-        }
+    // Capture segment id for duration lookups in handler
+    const segmentId = segment.id;
 
-        const videoTime = video.currentTime;
-        // Account for trimStart: convert video time to timeline time
-        const timelineTime = clipStart + (videoTime - segmentStart - clipTrimStart);
+    // timeupdate handler: push time to UI and detect clip boundaries
+    const handleTimeUpdate = () => {
+      if (activeVideoRef.current !== video) return;
 
-        // Check if we're at the end of the actual video file
-        const videoDuration = videoDurationsRef.current.get(segmentId) || video.duration;
-        if (videoTime >= videoDuration - 0.1) {
-          console.log(`⏹️  Video ${segmentId} reached end of file at ${videoTime.toFixed(2)}s`);
-          video.pause();
-          return;
-        }
+      const videoTime = video.currentTime;
+      const timelineTime = clipStart + (videoTime - sourceStartPlusTrim);
 
-        // Debug logging (throttled)
-        if (Math.random() < 0.1) {
-          console.log(`⏱️  ${clipId} (segment: ${segmentId}): video=${videoTime.toFixed(2)}s → timeline=${timelineTime.toFixed(2)}s`);
-        }
-
-        // Verify we're still in the correct clip
-        if (timelineTime >= clipStart && timelineTime <= clipEnd) {
-          lastTimeRef.current = timelineTime;
-          setCurrentTime(timelineTime);
+      // Check if video reached end of file
+      const dur = videoDurationsRef.current.get(segmentId) || video.duration;
+      if (videoTime >= dur - 0.1) {
+        video.pause();
+        if (clipEnd < duration) {
+          playerSeek(clipEnd);
         } else {
-          // Clip boundary reached
-          console.log(`⏹️  Clip ${clipId} ended at timeline ${timelineTime.toFixed(2)}s`);
-          video.pause();
+          pause();
         }
-      };
+        return;
+      }
 
-      video.addEventListener('timeupdate', handleTimeUpdate);
+      // Check clip boundary
+      if (timelineTime >= clipEnd) {
+        video.pause();
+        if (clipEnd < duration) {
+          playerSeek(clipEnd);
+        } else {
+          pause();
+        }
+        return;
+      }
 
-      return () => {
-        video.removeEventListener('timeupdate', handleTimeUpdate);
-      };
-    } else {
-      // Paused - ensure all videos are stopped
-      videoPoolRef.current.forEach(v => {
-        if (!v.paused) v.pause();
-      });
-    }
+      // Update UI time (does NOT trigger this effect to re-run)
+      reportPlaybackTime(timelineTime);
+    };
+
+    // Handle video element reaching natural end
+    const handleEnded = () => {
+      if (activeVideoRef.current !== video) return;
+      if (clipEnd < duration) {
+        playerSeek(clipEnd);
+      } else {
+        pause();
+      }
+    };
+
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('ended', handleEnded);
+
+    return () => {
+      video.removeEventListener('timeupdate', handleTimeUpdate);
+      video.removeEventListener('ended', handleEnded);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTime, isPlaying]);
+  }, [isPlaying, seekVersion]);
 
   // Continuous rendering loop
   useEffect(() => {
     let frameId: number;
+    let audioSyncCounter = 0;
 
     const animate = () => {
       if (!exportingRef.current) {
+        // During playback, derive render time from the video element (60fps accuracy)
+        // This is the single source of truth for rendering while playing
+        if (isPlayingRef.current && activeVideoRef.current && !activeVideoRef.current.paused && playbackInfoRef.current) {
+          const info = playbackInfoRef.current;
+          const videoTime = activeVideoRef.current.currentTime;
+          const timelineTime = info.clipStart + (videoTime - info.sourceStartPlusTrim);
+          // Only accept if within valid clip range — guards against stale video
+          // position while an async seek is still in progress
+          if (timelineTime >= info.clipStart && timelineTime < info.clipEnd) {
+            renderTimeRef.current = timelineTime;
+          }
+        }
+
         renderFrame();
+
+        // Throttled audio gain/fade updates during playback (~12 updates/sec)
+        if (isPlayingRef.current && audioManagerRef.current) {
+          audioSyncCounter++;
+          if (audioSyncCounter % 5 === 0) {
+            audioManagerRef.current.update(renderTimeRef.current, true, null);
+          }
+        }
       }
       frameId = requestAnimationFrame(animate);
     };
