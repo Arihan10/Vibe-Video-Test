@@ -94,9 +94,19 @@ export default function Timeline() {
     const segment = getSegment(clip.segmentId);
 
     if (segment) {
-      // Calculate the absolute source times (what we want from the video file)
-      const requestedSourceStart = segment.sourceStart + newTrimStart;
-      const requestedSourceEnd = segment.sourceStart + newTrimEnd;
+      // Get the CURRENT absolute source positions for this clip
+      const currentTrimStart = clip.trimStart ?? 0;
+      const currentTrimEnd = clip.trimEnd ?? (segment.sourceEnd - segment.sourceStart);
+      const currentAbsoluteStart = segment.sourceStart + currentTrimStart;
+      const currentAbsoluteEnd = segment.sourceStart + currentTrimEnd;
+
+      // Calculate how much the trim values changed
+      const trimStartDelta = newTrimStart - currentTrimStart;
+      const trimEndDelta = newTrimEnd - currentTrimEnd;
+
+      // Apply the deltas to get new absolute positions
+      const requestedSourceStart = currentAbsoluteStart + trimStartDelta;
+      const requestedSourceEnd = currentAbsoluteEnd + trimEndDelta;
 
       // Clamp to video boundaries: sourceStart >= 0, sourceEnd <= video duration
       const videoDuration = segment.duration; // Actual video file duration
@@ -110,16 +120,38 @@ export default function Timeline() {
         ? Math.min(videoDuration, requestedSourceEnd)
         : requestedSourceEnd;
 
-      // Check if we hit video boundaries and are trying to extend beyond
-      const hitLeftBoundary = clampedSourceStart === 0 && requestedSourceStart < 0;
-      const hitRightBoundary = videoDuration !== undefined &&
-                                clampedSourceEnd === videoDuration &&
-                                requestedSourceEnd > videoDuration;
+      // Clamp the source end to video duration if needed
+      const finalClampedSourceEnd = videoDuration !== undefined
+        ? Math.min(clampedSourceEnd, videoDuration)
+        : clampedSourceEnd;
 
-      // If we hit a boundary, don't update at all (stop resizing)
-      if (hitLeftBoundary || hitRightBoundary) {
-        console.log(`⛔ Blocked resize: hit video boundary at ${hitLeftBoundary ? '0s (start)' : `${videoDuration}s (end)`}`);
+      // Check if the clamped range is valid (has actual video content)
+      const availableSourceDuration = finalClampedSourceEnd - clampedSourceStart;
+      if (availableSourceDuration < 0.1) {
+        console.log(`⛔ Blocked resize: no video content available in range [${clampedSourceStart.toFixed(2)}s - ${finalClampedSourceEnd.toFixed(2)}s]`);
         return;
+      }
+
+      // If the requested range was clamped, we need to adjust the timeline duration
+      const wasClampedLeft = requestedSourceStart < 0;
+      const wasClampedRight = videoDuration !== undefined && requestedSourceEnd > videoDuration;
+
+      let finalNewStart = newStart;
+      let finalNewEnd = newEnd;
+
+      if (wasClampedLeft || wasClampedRight) {
+        // Recalculate timeline positions to match the available source duration
+        if (wasClampedLeft) {
+          // Hit left boundary - keep end, adjust start
+          finalNewEnd = clip.timelineEnd;
+          finalNewStart = finalNewEnd - availableSourceDuration;
+        } else if (wasClampedRight) {
+          // Hit right boundary - keep start, adjust end
+          finalNewStart = clip.timelineStart;
+          finalNewEnd = finalNewStart + availableSourceDuration;
+        }
+
+        console.log(`⛔ Hit video boundary: adjusted timeline to [${finalNewStart.toFixed(2)}s - ${finalNewEnd.toFixed(2)}s] (${availableSourceDuration.toFixed(2)}s available)`);
       }
 
       console.log(`🎬 Resize attempt:
@@ -127,45 +159,42 @@ export default function Timeline() {
   - Requested source: [${requestedSourceStart.toFixed(2)}s - ${requestedSourceEnd.toFixed(2)}s]
   - Clamped source: [${clampedSourceStart.toFixed(2)}s - ${clampedSourceEnd.toFixed(2)}s]`);
 
-      // Calculate the actual source end based on snapped timeline duration
-      const snappedTimelineDuration = newEnd - newStart;
-      const clampedSourceEndAdjusted = clampedSourceStart + snappedTimelineDuration;
-
       // Check if we need to extend the segment boundaries
       const newSegmentStart = Math.min(segment.sourceStart, clampedSourceStart);
-      const newSegmentEnd = Math.max(segment.sourceEnd, clampedSourceEndAdjusted);
+      const newSegmentEnd = Math.max(segment.sourceEnd, finalClampedSourceEnd);
 
       if (newSegmentStart < segment.sourceStart || newSegmentEnd > segment.sourceEnd) {
         // Segment needs to be extended
         const segmentStartOffset = segment.sourceStart - newSegmentStart;
 
-        // Update segment boundaries
-        updateSegment(clip.segmentId, {
-          sourceStart: newSegmentStart,
-          sourceEnd: newSegmentEnd,
-        });
-
         // Calculate trim values relative to the NEW segment boundaries
-        // But also respect the snapped timeline duration
-        const snappedTimelineDuration = newEnd - newStart;
         const finalTrimStart = clampedSourceStart - newSegmentStart;
-        const finalTrimEnd = finalTrimStart + snappedTimelineDuration;
+        const finalTrimEnd = finalClampedSourceEnd - newSegmentStart;
 
-        // Update ALL clips that use this segment to adjust their trim values
+        // SINGLE ATOMIC UPDATE: Update both segment AND clips together
         const updatedData: EditData = {
           ...editData,
+          // Update segments
+          segments: editData.segments?.map((s) => {
+            if (s.id !== clip.segmentId) return s;
+            return {
+              ...s,
+              sourceStart: newSegmentStart,
+              sourceEnd: newSegmentEnd,
+            };
+          }),
+          // Update clips
           layers: editData.layers.map((l: Layer): Layer => ({
             ...l,
             clips: l.clips?.map((c: Clip): Clip => {
               if (c.segmentId !== clip.segmentId) return c;
 
-              // For the clip being resized, use the new values
+              // For the clip being resized, use the adjusted timeline positions
               if (c.id === clipId && l.id === layerId) {
-                // Use the snapped timeline positions and matching trim values
                 return {
                   ...c,
-                  timelineStart: newStart,
-                  timelineEnd: newEnd,
+                  timelineStart: finalNewStart,
+                  timelineEnd: finalNewEnd,
                   trimStart: finalTrimStart,
                   trimEnd: finalTrimEnd,
                 };
@@ -188,15 +217,19 @@ export default function Timeline() {
         console.log(`📐 Extended segment ${clip.segmentId}: [${newSegmentStart.toFixed(2)}s - ${newSegmentEnd.toFixed(2)}s]`);
       } else {
         // No segment update needed, just update the clip
+        // Recalculate trim values based on clamped source times
+        const finalTrimStart = clampedSourceStart - segment.sourceStart;
+        const finalTrimEnd = finalClampedSourceEnd - segment.sourceStart;
+
         updateClip(layerId, clipId, {
-          timelineStart: newStart,
-          timelineEnd: newEnd,
-          trimStart: newTrimStart,
-          trimEnd: newTrimEnd,
+          timelineStart: finalNewStart,
+          timelineEnd: finalNewEnd,
+          trimStart: finalTrimStart,
+          trimEnd: finalTrimEnd,
         });
       }
     } else {
-      // No segment found, just update the clip
+      // No segment found, just update the clip with original values
       updateClip(layerId, clipId, {
         timelineStart: newStart,
         timelineEnd: newEnd,
