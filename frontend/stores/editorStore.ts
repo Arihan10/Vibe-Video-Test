@@ -19,9 +19,11 @@ export interface Segment {
   type?: 'video' | 'silence' | 'b-roll'; // Optional type field
   text: string;
   words: Word[];
-  startTime: number; // seconds
-  endTime: number;   // seconds
+  startTime: number; // seconds - position on timeline
+  endTime: number;   // seconds - position on timeline
   sourceVideo: string;
+  sourceStart: number; // position in source video file
+  sourceEnd: number;   // position in source video file
   clipId: string; // Reference to timeline clip (1:1 relationship)
 }
 
@@ -51,6 +53,7 @@ export interface EditorState {
   // Timeline Actions
   updateClip: (clipId: string, updates: { timelineStart?: number; timelineEnd?: number }) => void;
   splitClipAtTime: (clipId: string, timelineTime: number) => void;
+  setDuration: (duration: number) => void;
 
   // Utilities
   getSegmentByClipId: (clipId: string) => Segment | undefined;
@@ -83,6 +86,8 @@ function initializeFromTranscript(): Pick<EditorState, 'segments' | 'clips' | 'd
       startTime: seg.start / 1000,
       endTime: seg.end / 1000,
       sourceVideo: '/videos/IMG_0660.MOV',
+      sourceStart: seg.start / 1000, // Original position in source video
+      sourceEnd: seg.end / 1000,     // Original position in source video
       clipId: clipId,
     };
   });
@@ -91,10 +96,10 @@ function initializeFromTranscript(): Pick<EditorState, 'segments' | 'clips' | 'd
     id: seg.clipId,
     segmentId: seg.id,
     src: seg.sourceVideo,
-    sourceStart: seg.startTime,
-    sourceEnd: seg.endTime,
-    timelineStart: seg.startTime,
-    timelineEnd: seg.endTime,
+    sourceStart: seg.sourceStart,   // Position in source video
+    sourceEnd: seg.sourceEnd,       // Position in source video
+    timelineStart: seg.startTime,   // Position on timeline
+    timelineEnd: seg.endTime,       // Position on timeline
   }));
 
   const duration = segments.length > 0 ? segments[segments.length - 1].endTime : 0;
@@ -171,7 +176,7 @@ export const useEditorStore = create<EditorState>()(
             ...clip,
             timelineStart: updatedSegment.startTime,
             timelineEnd: updatedSegment.endTime,
-            sourceEnd: clip.sourceStart + (updatedSegment.endTime - updatedSegment.startTime),
+            // sourceStart/sourceEnd remain unchanged - they reference original video position
           };
 
           return {
@@ -372,6 +377,8 @@ export const useEditorStore = create<EditorState>()(
                     text: currentGroup.map((w: Word) => w.text).join(' '),
                     startTime: currentGroup[0].start,
                     endTime: currentGroup[currentGroup.length - 1].end,
+                    sourceStart: currentGroup[0].start, // Preserve source timing
+                    sourceEnd: currentGroup[currentGroup.length - 1].end,
                     clipId: `clip-${nextId - 1}`,
                   });
                   currentGroup = [];
@@ -391,6 +398,8 @@ export const useEditorStore = create<EditorState>()(
                 text: currentGroup.map((w: Word) => w.text).join(' '),
                 startTime: currentGroup[0].start,
                 endTime: currentGroup[currentGroup.length - 1].end,
+                sourceStart: currentGroup[0].start, // Preserve source timing
+                sourceEnd: currentGroup[currentGroup.length - 1].end,
                 clipId: `clip-${nextId - 1}`,
               });
             }
@@ -434,6 +443,8 @@ export const useEditorStore = create<EditorState>()(
               text: beforeWords.map((w: Word) => w.text).join(' '),
               startTime: beforeWords[0].start,
               endTime: beforeWords[beforeWords.length - 1].end,
+              sourceStart: beforeWords[0].start, // Preserve source timing
+              sourceEnd: beforeWords[beforeWords.length - 1].end,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -456,6 +467,8 @@ export const useEditorStore = create<EditorState>()(
                   text: segmentWords.map((w: Word) => w.text).join(' '),
                   startTime: segmentWords[0].start,
                   endTime: segmentWords[segmentWords.length - 1].end,
+                  sourceStart: segmentWords[0].start, // Preserve source timing
+                  sourceEnd: segmentWords[segmentWords.length - 1].end,
                   clipId: `clip-${nextId - 1}`,
                 });
               }
@@ -471,6 +484,8 @@ export const useEditorStore = create<EditorState>()(
               text: afterWords.map((w: Word) => w.text).join(' '),
               startTime: afterWords[0].start,
               endTime: afterWords[afterWords.length - 1].end,
+              sourceStart: afterWords[0].start, // Preserve source timing
+              sourceEnd: afterWords[afterWords.length - 1].end,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -478,21 +493,49 @@ export const useEditorStore = create<EditorState>()(
           // Replace target segment with split segments
           newSegments.splice(targetSegmentIndex, 1, ...targetReplacements);
 
-          // Step 5: Create clips for all new segments
-          const newClips: TimelineClip[] = newSegments.map((seg: Segment) => ({
+          // Step 5: Recalculate timeline positions based on new segment order
+          // Timeline should be continuous - each segment starts where the previous one ended
+          let currentTimelinePosition = 0;
+          const recalculatedSegments: Segment[] = [];
+
+          for (const seg of newSegments) {
+            const segmentDuration = seg.endTime - seg.startTime;
+
+            // Update segment with new timeline position
+            const updatedSegment: Segment = {
+              ...seg,
+              startTime: currentTimelinePosition,
+              endTime: currentTimelinePosition + segmentDuration,
+              words: seg.words.map((w: Word) => {
+                const wordDuration = w.end - w.start;
+                const wordOffsetInSegment = w.start - seg.startTime;
+                return {
+                  ...w,
+                  start: currentTimelinePosition + wordOffsetInSegment,
+                  end: currentTimelinePosition + wordOffsetInSegment + wordDuration,
+                };
+              }),
+            };
+
+            recalculatedSegments.push(updatedSegment);
+            currentTimelinePosition += segmentDuration;
+          }
+
+          // Step 6: Create clips for recalculated segments
+          const newClips: TimelineClip[] = recalculatedSegments.map((seg: Segment) => ({
             id: seg.clipId,
             segmentId: seg.id,
             src: seg.sourceVideo,
-            sourceStart: seg.startTime,
-            sourceEnd: seg.endTime,
-            timelineStart: seg.startTime,
-            timelineEnd: seg.endTime,
+            sourceStart: seg.sourceStart, // Original position in source video
+            sourceEnd: seg.sourceEnd,     // Original position in source video
+            timelineStart: seg.startTime, // New position on timeline
+            timelineEnd: seg.endTime,     // New position on timeline
           }));
 
           return {
-            segments: newSegments,
+            segments: recalculatedSegments,
             clips: newClips,
-            duration: state.duration,
+            duration: currentTimelinePosition, // Update total duration
           };
         }, false, 'moveMultipleWords');
       },
@@ -633,6 +676,13 @@ export const useEditorStore = create<EditorState>()(
             duration: state.duration,
           };
         }, false, 'splitClipAtTime');
+      },
+
+      // ========================================================================
+      // SET DURATION
+      // ========================================================================
+      setDuration: (duration: number) => {
+        set({ duration }, false, 'setDuration');
       },
 
       // ========================================================================
