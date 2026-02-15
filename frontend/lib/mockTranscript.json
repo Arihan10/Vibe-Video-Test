@@ -1,0 +1,110 @@
+{
+  "segments": [
+    {
+      "id": 1,
+      "type": "video",
+      "text": "Welcome to this video tutorial",
+      "words": [
+        { "text": "Welcome", "start": 0.0, "end": 0.5 },
+        { "text": "to", "start": 0.5, "end": 0.7 },
+        { "text": "this", "start": 0.7, "end": 0.9 },
+        { "text": "video", "start": 0.9, "end": 1.2 },
+        { "text": "tutorial", "start": 1.2, "end": 1.8 }
+      ],
+      "startTime": 0.0,
+      "endTime": 1.8,
+      "sourceVideo": "main.mp4"
+    },
+    {
+      "id": 2,
+      "type": "video",
+      "text": "Today we're going to learn about video editing",
+      "words": [
+        { "text": "Today", "start": 2.0, "end": 2.3 },
+        { "text": "we're", "start": 2.3, "end": 2.5 },
+        { "text": "going", "start": 2.5, "end": 2.7 },
+        { "text": "to", "start": 2.7, "end": 2.8 },
+        { "text": "learn", "start": 2.8, "end": 3.1 },
+        { "text": "about", "start": 3.1, "end": 3.3 },
+        { "text": "video", "start": 3.3, "end": 3.6 },
+        { "text": "editing", "start": 3.6, "end": 4.0 }
+      ],
+      "startTime": 2.0,
+      "endTime": 4.0,
+      "sourceVideo": "main.mp4"
+    },
+    {
+      "id": 3,
+      "type": "b-roll",
+      "text": "Editing software interface showcase",
+      "words": [
+        { "text": "Editing", "start": 4.2, "end": 4.6 },
+        { "text": "software", "start": 4.6, "end": 5.0 },
+        { "text": "interface", "start": 5.0, "end": 5.5 },
+        { "text": "showcase", "start": 5.5, "end": 6.0 }
+      ],
+      "startTime": 4.2,
+      "endTime": 6.0,
+      "sourceVideo": "broll_1.mp4",
+      "bRollFor": 2
+    },
+    {
+      "id": 4,
+      "type": "video",
+      "text": "It's really simple once you get started",
+      "words": [
+        { "text": "It's", "start": 6.2, "end": 6.4 },
+        { "text": "really", "start": 6.4, "end": 6.7 },
+        { "text": "simple", "start": 6.7, "end": 7.0 },
+        { "text": "once", "start": 7.0, "end": 7.2 },
+        { "text": "you", "start": 7.2, "end": 7.3 },
+        { "text": "get", "start": 7.3, "end": 7.5 },
+        { "text": "started", "start": 7.5, "end": 8.0 }
+      ],
+      "startTime": 6.2,
+      "endTime": 8.0,
+      "sourceVideo": "main.mp4"
+    },
+    {
+      "id": 5,
+      "type": "silence",
+      "text": "",
+      "words": [],
+      "startTime": 8.0,
+      "endTime": 8.5,
+      "sourceVideo": "main.mp4"
+    },
+    {
+      "id": 6,
+      "type": "video",
+      "text": "Let me show you how it works",
+      "words": [
+        { "text": "Let", "start": 8.5, "end": 8.7 },
+        { "text": "me", "start": 8.7, "end": 8.8 },
+        { "text": "show", "start": 8.8, "end": 9.1 },
+        { "text": "you", "start": 9.1, "end": 9.3 },
+        { "text": "how", "start": 9.3, "end": 9.5 },
+        { "text": "it", "start": 9.5, "end": 9.6 },
+        { "text": "works", "start": 9.6, "end": 10.0 }
+      ],
+      "startTime": 8.5,
+      "endTime": 10.0,
+      "sourceVideo": "main.mp4"
+    },
+    {
+      "id": 7,
+      "type": "video",
+      "text": "The interface is very intuitive",
+      "words": [
+        { "text": "The", "start": 10.2, "end": 10.3 },
+        { "text": "interface", "start": 10.3, "end": 10.8 },
+        { "text": "is", "start": 10.8, "end": 10.9 },
+        { "text": "very", "start": 10.9, "end": 11.2 },
+        { "text": "intuitive", "start": 11.2, "end": 11.8 }
+      ],
+      "startTime": 10.2,
+      "endTime": 11.8,
+      "sourceVideo": "main.mp4"
+    }
+  ]
+}
