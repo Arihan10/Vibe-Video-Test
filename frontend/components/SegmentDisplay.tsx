@@ -117,10 +117,15 @@ export default function SegmentDisplay() {
   const moveMultipleWords = useEditorStore((state: EditorState) => state.moveMultipleWords);
 
   // Filter out b-roll segments (they have empty text/words)
-  const segments = useMemo(
-    () => allSegments.filter(seg => seg.text && seg.words && seg.words.length > 0),
-    [allSegments]
-  );
+  const segments = useMemo(() => {
+    const filtered = allSegments.filter(seg => seg.text && seg.words && seg.words.length > 0);
+    console.log('🔍 SegmentDisplay segments:', {
+      totalSegments: allSegments.length,
+      filteredSegments: filtered.length,
+      firstSegment: filtered[0]
+    });
+    return filtered;
+  }, [allSegments]);
 
   const [hoveredWord, setHoveredWord] = useState<{ segmentId: string; wordIndex: number } | null>(null);
   const [hoveredSegmentId, setHoveredSegmentId] = useState<string | null>(null);

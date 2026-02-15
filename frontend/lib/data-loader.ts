@@ -12,6 +12,8 @@ interface Word {
   text: string;
   start: number; // seconds (timeline position)
   end: number;   // seconds (timeline position)
+  sourceStart: number; // seconds (position in source video)
+  sourceEnd: number;   // seconds (position in source video)
   speaker?: string;
 }
 
@@ -81,6 +83,17 @@ export function loadProjectData(): ProjectData {
     const startTime = entry.start; // milliseconds in source video
     const endTime = entry.end; // milliseconds in source video
 
+    // Skip entries without required fields
+    if (!fileId) {
+      console.warn(`⚠️ Skipping entry ${index}: no file ID`);
+      return;
+    }
+
+    if (!text) {
+      console.warn(`⚠️ Skipping entry ${index} (${fileId}): no transcript text`);
+      return;
+    }
+
     console.log(`🔍 Processing timeline entry ${index}:`, {
       fileId,
       text: text.substring(0, 30) + '...',
@@ -128,8 +141,16 @@ export function loadProjectData(): ProjectData {
       text: w.text,
       start: ((w.start - startTime) / 1000) + currentTimelinePosition,
       end: ((w.end - startTime) / 1000) + currentTimelinePosition,
+      sourceStart: w.start / 1000, // Original position in source video (seconds)
+      sourceEnd: w.end / 1000,     // Original position in source video (seconds)
       speaker: w.speaker || 'A'
     }));
+
+    console.log(`  ✓ Created ${words.length} words. First word:`, {
+      text: words[0]?.text,
+      timelineStart: words[0]?.start,
+      sourceStart: words[0]?.sourceStart
+    });
 
     const clipId = `clip-${index}`;
     const segmentIdStr = `segment-${index}`;
@@ -229,8 +250,13 @@ export function loadProjectData(): ProjectData {
     videoFiles: [...new Set(clips.map(c => c.src))],
     firstClip: clips[0],
     firstBrollClip: brollClips[0] || null,
-    firstSegment: segments[0]
+    firstSegment: segments[0],
+    allSegmentIds: segments.map(s => s.id)
   });
+
+  if (segments.length === 0) {
+    console.error('❌ NO SEGMENTS WERE CREATED! Check the timeline processing above.');
+  }
 
   return {
     clips,

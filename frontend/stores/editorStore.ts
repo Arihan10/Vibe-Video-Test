@@ -8,8 +8,10 @@ import { loadProjectData } from '@/lib/data-loader';
 
 export interface Word {
   text: string;
-  start: number; // seconds
-  end: number;   // seconds
+  start: number; // seconds (timeline position)
+  end: number;   // seconds (timeline position)
+  sourceStart: number; // seconds (position in source video)
+  sourceEnd: number;   // seconds (position in source video)
   confidence?: number;
   speaker?: string;
 }
@@ -154,6 +156,8 @@ export const useEditorStore = create<EditorState>()(
             text: remainingWords.map(w => w.text).join(' '),
             startTime: remainingWords[0].start,
             endTime: remainingWords[remainingWords.length - 1].end,
+            sourceStart: remainingWords[0].sourceStart,
+            sourceEnd: remainingWords[remainingWords.length - 1].sourceEnd,
           };
 
           const clip = state.clips.find(c => c.id === segment.clipId);
@@ -163,7 +167,8 @@ export const useEditorStore = create<EditorState>()(
             ...clip,
             timelineStart: updatedSegment.startTime,
             timelineEnd: updatedSegment.endTime,
-            // sourceStart/sourceEnd remain unchanged - they reference original video position
+            sourceStart: updatedSegment.sourceStart,
+            sourceEnd: updatedSegment.sourceEnd,
           };
 
           return {
@@ -384,8 +389,8 @@ export const useEditorStore = create<EditorState>()(
                 text: currentGroup.map((w: Word) => w.text).join(' '),
                 startTime: currentGroup[0].start,
                 endTime: currentGroup[currentGroup.length - 1].end,
-                sourceStart: currentGroup[0].start, // Preserve source timing
-                sourceEnd: currentGroup[currentGroup.length - 1].end,
+                sourceStart: currentGroup[0].sourceStart, // Use source video timing
+                sourceEnd: currentGroup[currentGroup.length - 1].sourceEnd,
                 clipId: `clip-${nextId - 1}`,
               });
             }
@@ -429,8 +434,8 @@ export const useEditorStore = create<EditorState>()(
               text: beforeWords.map((w: Word) => w.text).join(' '),
               startTime: beforeWords[0].start,
               endTime: beforeWords[beforeWords.length - 1].end,
-              sourceStart: beforeWords[0].start, // Preserve source timing
-              sourceEnd: beforeWords[beforeWords.length - 1].end,
+              sourceStart: beforeWords[0].sourceStart, // Use source video timing
+              sourceEnd: beforeWords[beforeWords.length - 1].sourceEnd,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -453,8 +458,8 @@ export const useEditorStore = create<EditorState>()(
                   text: segmentWords.map((w: Word) => w.text).join(' '),
                   startTime: segmentWords[0].start,
                   endTime: segmentWords[segmentWords.length - 1].end,
-                  sourceStart: segmentWords[0].start, // Preserve source timing
-                  sourceEnd: segmentWords[segmentWords.length - 1].end,
+                  sourceStart: segmentWords[0].sourceStart, // Use source video timing
+                  sourceEnd: segmentWords[segmentWords.length - 1].sourceEnd,
                   clipId: `clip-${nextId - 1}`,
                 });
               }
@@ -470,8 +475,8 @@ export const useEditorStore = create<EditorState>()(
               text: afterWords.map((w: Word) => w.text).join(' '),
               startTime: afterWords[0].start,
               endTime: afterWords[afterWords.length - 1].end,
-              sourceStart: afterWords[0].start, // Preserve source timing
-              sourceEnd: afterWords[afterWords.length - 1].end,
+              sourceStart: afterWords[0].sourceStart, // Use source video timing
+              sourceEnd: afterWords[afterWords.length - 1].sourceEnd,
               clipId: `clip-${nextId - 1}`,
             });
           }
@@ -683,6 +688,8 @@ export const useEditorStore = create<EditorState>()(
             words: leftWords,
             text: leftWords.map(w => w.text).join(' '),
             endTime: leftWords[leftWords.length - 1].end,
+            sourceStart: leftWords[0].sourceStart,
+            sourceEnd: leftWords[leftWords.length - 1].sourceEnd,
             clipId: `${clip.id}-left`,
           };
 
@@ -692,6 +699,8 @@ export const useEditorStore = create<EditorState>()(
             words: rightWords,
             text: rightWords.map(w => w.text).join(' '),
             startTime: rightWords[0].start,
+            sourceStart: rightWords[0].sourceStart,
+            sourceEnd: rightWords[rightWords.length - 1].sourceEnd,
             clipId: `${clip.id}-right`,
           };
 
@@ -700,6 +709,8 @@ export const useEditorStore = create<EditorState>()(
             id: `${clip.id}-left`,
             segmentId: leftSegment.id,
             timelineEnd: leftSegment.endTime,
+            sourceStart: leftSegment.sourceStart,
+            sourceEnd: leftSegment.sourceEnd,
           };
 
           const rightClip: TimelineClip = {
@@ -707,6 +718,8 @@ export const useEditorStore = create<EditorState>()(
             id: `${clip.id}-right`,
             segmentId: rightSegment.id,
             timelineStart: rightSegment.startTime,
+            sourceStart: rightSegment.sourceStart,
+            sourceEnd: rightSegment.sourceEnd,
           };
 
           return {
