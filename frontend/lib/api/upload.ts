@@ -76,6 +76,37 @@ export interface FileUploadProgress {
 }
 
 /**
+ * Simulate progressive upload with fake incremental updates
+ */
+function createFakeProgressUpdater(
+  onProgress: (progress: number, message: string) => void,
+  startProgress: number,
+  endProgress: number,
+  duration: number,
+  message: string
+): () => void {
+  const interval = 100; // Update every 100ms
+  const steps = duration / interval;
+  const increment = (endProgress - startProgress) / steps;
+  let currentProgress = startProgress;
+  let stepCount = 0;
+
+  const timer = setInterval(() => {
+    stepCount++;
+    currentProgress += increment;
+
+    if (currentProgress >= endProgress || stepCount >= steps) {
+      currentProgress = endProgress;
+      clearInterval(timer);
+    }
+
+    onProgress(currentProgress, message);
+  }, interval);
+
+  return () => clearInterval(timer);
+}
+
+/**
  * Upload videos to backend for editing
  */
 export async function uploadVideosForEditing(
@@ -106,7 +137,7 @@ export async function uploadVideosForEditing(
   fileProgress.forEach((_, index) => {
     updateFileProgress(index, {
       status: 'uploading',
-      progress: 0.1,
+      progress: 0.05,
       message: 'Uploading to server...',
     });
   });
@@ -117,13 +148,44 @@ export async function uploadVideosForEditing(
     formData.append('files', file);
   });
 
+  // Start fake progress for upload phase (10% -> 35% over 3 seconds)
+  const stopUploadProgress = onProgress
+    ? createFakeProgressUpdater(onProgress, 0.1, 0.35, 3000, `Uploading ${files.length} video${files.length > 1 ? 's' : ''}...`)
+    : () => {};
+
+  // Simulate file-by-file upload progress
+  let fileProgressInterval: NodeJS.Timeout | undefined;
+  if (onFileProgress) {
+    let fileProgressValue = 0.1;
+    fileProgressInterval = setInterval(() => {
+      fileProgressValue = Math.min(0.4, fileProgressValue + 0.02);
+      fileProgress.forEach((_, index) => {
+        if (fileProgress[index].status === 'uploading') {
+          updateFileProgress(index, {
+            progress: fileProgressValue,
+          });
+        }
+      });
+    }, 200);
+  }
+
   onProgress?.(0.1, `Uploading ${files.length} video${files.length > 1 ? 's' : ''}...`);
 
   // Upload to backend
-  const response = await fetch(`http://localhost:8000/api/edit`, {
-    method: 'POST',
-    body: formData,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`http://localhost:8000/api/edit`, {
+      method: 'POST',
+      body: formData,
+    });
+  } catch (error) {
+    stopUploadProgress();
+    if (fileProgressInterval) clearInterval(fileProgressInterval);
+    throw error;
+  }
+
+  stopUploadProgress();
+  if (fileProgressInterval) clearInterval(fileProgressInterval);
 
   if (!response.ok) {
     const error = await response.text();
@@ -141,16 +203,51 @@ export async function uploadVideosForEditing(
   fileProgress.forEach((_, index) => {
     updateFileProgress(index, {
       status: 'processing',
-      progress: 0.5,
+      progress: 0.45,
       message: 'Processing on server...',
     });
   });
 
-  onProgress?.(0.5, 'Processing videos on server...');
+  // Start fake progress for processing phase (45% -> 75% over 5 seconds)
+  const stopProcessingProgress = onProgress
+    ? createFakeProgressUpdater(onProgress, 0.45, 0.75, 5000, 'Processing videos on server...')
+    : () => {};
 
-  const result: EditResult = await response.json();
+  // Simulate file-by-file processing progress
+  let processingProgressInterval: NodeJS.Timeout | undefined;
+  if (onFileProgress) {
+    let procProgressValue = 0.45;
+    processingProgressInterval = setInterval(() => {
+      procProgressValue = Math.min(0.75, procProgressValue + 0.03);
+      fileProgress.forEach((_, index) => {
+        if (fileProgress[index].status === 'processing') {
+          updateFileProgress(index, {
+            progress: procProgressValue,
+          });
+        }
+      });
+    }, 250);
+  }
 
-  // Update all files to processing complete
+  onProgress?.(0.45, 'Processing videos on server...');
+
+  let result: any;
+  try {
+    result = await response.json();
+    console.log('[Upload] Backend response received');
+    console.log('[Upload] Response keys:', Object.keys(result));
+    console.log('[Upload] Full response:', JSON.stringify(result, null, 2));
+  } catch (error) {
+    stopProcessingProgress();
+    if (processingProgressInterval) clearInterval(processingProgressInterval);
+    console.error('[Upload] Failed to parse backend response:', error);
+    throw error;
+  }
+
+  stopProcessingProgress();
+  if (processingProgressInterval) clearInterval(processingProgressInterval);
+
+  // Update all files to converting status
   fileProgress.forEach((_, index) => {
     updateFileProgress(index, {
       progress: 0.8,
@@ -161,7 +258,22 @@ export async function uploadVideosForEditing(
   onProgress?.(0.8, 'Converting to editor format...');
 
   // Convert backend format to frontend EditData
-  const editData = convertToEditData(result, files);
+  console.log('[Upload] Converting backend response to EditData...');
+  const editData = convertBackendResponseToEditData(result, files);
+  console.log('[Upload] Conversion complete:', editData);
+
+  // Mark all as complete with smooth final progress
+  fileProgress.forEach((_, index) => {
+    updateFileProgress(index, {
+      progress: 0.95,
+      message: 'Finalizing...',
+    });
+  });
+
+  onProgress?.(0.95, 'Finalizing...');
+
+  // Small delay before completion
+  await new Promise(resolve => setTimeout(resolve, 300));
 
   // Mark all as complete
   fileProgress.forEach((_, index) => {
@@ -178,114 +290,216 @@ export async function uploadVideosForEditing(
 }
 
 /**
- * Convert backend EditResult to frontend EditData format
+ * Convert backend response to frontend EditData format
+ * Handles timeline with A-roll, B-roll overlays, and word-level transcripts
  */
-function convertToEditData(result: EditResult, files: File[]): EditData {
-  const { sequencing, metadata } = result;
+function convertBackendResponseToEditData(backendResponse: any, files: File[]): EditData {
+  console.log('[Convert] Starting conversion with files:', files.map(f => f.name));
 
   // Create file URL map
   const fileUrlMap = new Map<string, string>();
   files.forEach(file => {
-    fileUrlMap.set(file.name, URL.createObjectURL(file));
+    const blobUrl = URL.createObjectURL(file);
+    fileUrlMap.set(file.name, blobUrl);
+    console.log('[Convert] Created blob URL for', file.name, ':', blobUrl);
   });
 
-  // Create segments from metadata
-  const segments: Segment[] = [];
-  metadata.clips.forEach((clip) => {
-    clip.segments.forEach((seg, segIndex) => {
-      const segmentId = `${clip.id}-segment-${segIndex}`;
-      segments.push({
-        id: segmentId,
-        src: fileUrlMap.get(clip.file) || clip.file,
-        sourceStart: seg.start / 1000,  // Convert ms to seconds
-        sourceEnd: seg.end / 1000,
-        duration: (seg.end - seg.start) / 1000,
-        type: seg.type === 'A-ROLL' ? 'aroll' : 'broll',
-      });
-    });
-  });
+  // Extract data from backend response
+  const timeline = backendResponse?.sequencing?.timeline || [];
+  const metadata = backendResponse?.metadata?.results || [];
 
-  // Create clips from timeline
-  const clips: Clip[] = [];
-  let timelineOffset = 0;
+  console.log('[Convert] Timeline entries:', timeline.length);
+  console.log('[Convert] Metadata results:', metadata.length);
 
-  sequencing.timeline.forEach((entry, entryIndex) => {
-    const duration = (entry.end - entry.start) / 1000;
+  if (timeline.length === 0) {
+    console.warn('[Convert] No timeline entries found, creating empty data');
+    return {
+      duration: 0,
+      layers: [{
+        id: 'video-main',
+        type: 'video',
+        zIndex: 0,
+        name: 'Main Video',
+        clips: [],
+      }],
+      segments: [],
+    };
+  }
 
-    // Find matching segment
-    const matchingSegment = segments.find(seg => {
-      const segStart = seg.sourceStart * 1000;
-      const segEnd = seg.sourceEnd * 1000;
-      return seg.src === (fileUrlMap.get(entry.file) || entry.file) &&
-             entry.start >= segStart && entry.end <= segEnd;
-    });
-
-    if (matchingSegment) {
-      clips.push({
-        id: `clip-${entryIndex}`,
-        segmentId: matchingSegment.id,
-        src: matchingSegment.src,
-        timelineStart: timelineOffset,
-        timelineEnd: timelineOffset + duration,
-        trimStart: (entry.start / 1000) - matchingSegment.sourceStart,
-        trimEnd: (entry.end / 1000) - matchingSegment.sourceStart,
-        transform: {
-          scale: 1.0,
-          position: { x: 0, y: 0 },
-          rotation: 0,
-        },
-        opacity: 1.0,
-      });
-
-      timelineOffset += duration;
+  // Build word lookup map from metadata
+  const wordsByFile = new Map<string, any[]>();
+  metadata.forEach((result: any) => {
+    const clipId = result.clip_id;
+    const words = result.result?.transcription?.words || [];
+    if (words.length > 0) {
+      wordsByFile.set(clipId, words);
+      console.log(`[Convert] Found ${words.length} words for ${clipId}`);
     }
   });
 
-  // Create main layer with clips
-  const mainLayer: Layer = {
-    id: 'video-main',
-    type: 'video',
-    zIndex: 0,
-    name: 'Main Video',
-    clips,
-  };
+  // Create main timeline clips and segments
+  const mainClips: Clip[] = [];
+  const mainSegments: Segment[] = [];
+  const brollClips: Clip[] = [];
+  const brollSegments: Segment[] = [];
+  let timelineOffset = 0;
 
-  // Calculate total duration
-  const totalDuration = timelineOffset;
+  timeline.forEach((entry: any, index: number) => {
+    const fileName = entry.file;
+    const blobUrl = fileUrlMap.get(fileName);
+    if (!blobUrl) {
+      console.warn(`[Convert] No blob URL for ${fileName}, skipping`);
+      return;
+    }
 
-  return {
-    version: '1.0',
-    duration: totalDuration,
-    fps: 30,
-    resolution: { width: 540, height: 960 },
-    layers: [mainLayer],
-    segments,
-    transcript: {
-      text: sequencing.final_transcript,
-      words: extractWordsFromMetadata(metadata),
-    },
-  };
-}
+    const startMs = entry.start || 0;
+    const endMs = entry.end || 0;
+    const durationSec = (endMs - startMs) / 1000;
+    const transcript = entry.transcript || '';
 
-/**
- * Extract word-level timestamps from metadata
- */
-function extractWordsFromMetadata(metadata: EditResult['metadata']): Array<{ text: string; start: number; end: number }> {
-  const words: Array<{ text: string; start: number; end: number }> = [];
+    console.log(`[Convert] Entry ${index}:`, { fileName, startMs, endMs, durationSec, transcript });
 
-  metadata.clips.forEach(clip => {
-    clip.segments.forEach(segment => {
-      if (segment.words) {
-        segment.words.forEach(word => {
-          words.push({
-            text: word.w,
-            start: word.s / 1000,  // Convert ms to seconds
-            end: word.e / 1000,
-          });
-        });
-      }
+    // Get words for this segment
+    const fileWords = wordsByFile.get(fileName) || [];
+    const segmentWords = fileWords
+      .filter((w: any) => w.start >= startMs && w.end <= endMs)
+      .map((w: any) => ({
+        text: w.text,
+        start: timelineOffset + (w.start - startMs) / 1000, // Timeline position
+        end: timelineOffset + (w.end - startMs) / 1000,
+        sourceStart: w.start / 1000, // Source video position
+        sourceEnd: w.end / 1000,
+        speaker: w.speaker,
+      }));
+
+    // Create main segment
+    const segmentId = `segment-${index}`;
+    mainSegments.push({
+      id: segmentId,
+      src: blobUrl,
+      sourceStart: startMs / 1000,
+      sourceEnd: endMs / 1000,
+      duration: durationSec,
+      text: transcript,
+      words: segmentWords,
+      timelineStart: timelineOffset,
+      timelineEnd: timelineOffset + durationSec,
+      clipId: `clip-${index}`,
     });
+
+    // Create main clip
+    mainClips.push({
+      id: `clip-${index}`,
+      segmentId: segmentId,
+      src: blobUrl,
+      timelineStart: timelineOffset,
+      timelineEnd: timelineOffset + durationSec,
+      trimStart: 0,
+      trimEnd: durationSec,
+      transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
+      opacity: 1.0,
+      layer: 'main',
+      zIndex: 0,
+    });
+
+    // Handle B-roll overlay if present
+    if (entry.overlay) {
+      const overlayFile = entry.overlay.file;
+      const overlayBlobUrl = fileUrlMap.get(overlayFile);
+      if (overlayBlobUrl) {
+        const overlayStartMs = entry.overlay.start || 0;
+        const overlayEndMs = entry.overlay.end || 0;
+        const overlayDurationSec = (overlayEndMs - overlayStartMs) / 1000;
+        const overlayAtMs = entry.overlay.at || 0;
+        const overlayTimelineStart = timelineOffset + (overlayAtMs - startMs) / 1000;
+
+        console.log(`[Convert] B-roll overlay for entry ${index}:`, {
+          overlayFile,
+          overlayStartMs,
+          overlayEndMs,
+          overlayAtMs,
+          mainClipStart: startMs,
+          mainClipTimelineStart: timelineOffset,
+          overlayTimelineStart,
+          overlayDurationSec,
+          overlayBlobUrl,
+        });
+
+        const brollSegmentId = `broll-segment-${index}`;
+        brollSegments.push({
+          id: brollSegmentId,
+          src: overlayBlobUrl,
+          sourceStart: overlayStartMs / 1000,
+          sourceEnd: overlayEndMs / 1000,
+          duration: overlayDurationSec,
+          timelineStart: overlayTimelineStart,
+          timelineEnd: overlayTimelineStart + overlayDurationSec,
+          clipId: `broll-clip-${index}`,
+        });
+
+        brollClips.push({
+          id: `broll-clip-${index}`,
+          segmentId: brollSegmentId,
+          src: overlayBlobUrl,
+          timelineStart: overlayTimelineStart,
+          timelineEnd: overlayTimelineStart + overlayDurationSec,
+          trimStart: 0,
+          trimEnd: overlayDurationSec,
+          transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
+          opacity: 1.0,
+          layer: 'broll',
+          zIndex: 1,
+        });
+
+        console.log(`[Convert] Created B-roll clip:`, {
+          id: `broll-clip-${index}`,
+          timelineStart: overlayTimelineStart,
+          timelineEnd: overlayTimelineStart + overlayDurationSec,
+          sourceStart: overlayStartMs / 1000,
+          sourceEnd: overlayEndMs / 1000,
+        });
+      } else {
+        console.warn(`[Convert] No blob URL found for B-roll file: ${overlayFile}`);
+      }
+    }
+
+    timelineOffset += durationSec;
   });
 
-  return words;
+  // Create layers
+  const layers: Layer[] = [
+    {
+      id: 'video-main',
+      type: 'video',
+      zIndex: 0,
+      name: 'Main Video',
+      clips: mainClips,
+    },
+  ];
+
+  if (brollClips.length > 0) {
+    layers.push({
+      id: 'video-broll',
+      type: 'video',
+      zIndex: 1,
+      name: 'B-Roll',
+      clips: brollClips,
+    });
+  }
+
+  const result: EditData = {
+    duration: timelineOffset,
+    layers,
+    segments: [...mainSegments, ...brollSegments],
+  };
+
+  console.log('[Convert] Conversion complete:', {
+    duration: result.duration,
+    mainClips: mainClips.length,
+    brollClips: brollClips.length,
+    totalSegments: result.segments?.length,
+    totalWords: mainSegments.reduce((sum, seg) => sum + (seg.words?.length || 0), 0),
+  });
+
+  return result;
 }

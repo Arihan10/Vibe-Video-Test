@@ -5,6 +5,7 @@ import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcript
 import { AdobeVoiceEnhancer, extractAudioFromVideo, VoiceEnhancementError } from "@/lib/voice-enhancement";
 import { uploadVideosForEditing, type FileUploadProgress } from "@/lib/api/upload";
 import { useEditor } from "@/contexts/EditorContext";
+import { useEditorStore } from "@/stores/editorStore";
 
 interface UploadedFile {
   id: string;
@@ -544,11 +545,78 @@ export default function VideoUpload({
       );
 
       console.log("[Upload] Backend processing complete, updating editor...");
+      console.log("[Upload] EditData:", editData);
 
-      // Update the editor context with the new data
+      // Convert EditData to Zustand store format
+      const zustandClips = editData.layers
+        .flatMap(layer => {
+          console.log('[Upload] Processing layer:', layer.id, 'with', layer.clips?.length || 0, 'clips');
+          return (layer.clips || []).map(clip => ({
+            ...clip,
+            layerId: layer.id, // Add layer ID for debugging
+          }));
+        })
+        .map(clip => ({
+          id: clip.id,
+          segmentId: clip.segmentId,
+          src: clip.src || '',
+          sourceStart: clip.src ? 0 : (clip.sourceStart || 0),
+          sourceEnd: clip.src ? (clip.timelineEnd - clip.timelineStart) : (clip.sourceEnd || 0),
+          timelineStart: clip.timelineStart,
+          timelineEnd: clip.timelineEnd,
+          layer: clip.layer || 'main',
+          zIndex: clip.zIndex || 0,
+        }));
+
+      console.log('[Upload] Converted clips:', zustandClips.map(c => ({
+        id: c.id,
+        layer: c.layer,
+        timelineStart: c.timelineStart,
+        timelineEnd: c.timelineEnd,
+      })));
+
+      const zustandSegments = (editData.segments || []).map(seg => {
+        // Map words to Zustand format (includes sourceStart/sourceEnd)
+        const zustandWords = (seg.words || []).map((w: any) => ({
+          text: w.text,
+          start: w.start, // timeline position
+          end: w.end,
+          sourceStart: w.sourceStart || w.start, // source video position
+          sourceEnd: w.sourceEnd || w.end,
+          speaker: w.speaker,
+        }));
+
+        return {
+          id: seg.id,
+          text: seg.text || '',
+          words: zustandWords,
+          startTime: seg.timelineStart || 0,
+          endTime: seg.timelineEnd || (seg.sourceEnd - seg.sourceStart),
+          sourceVideo: seg.src,
+          sourceStart: seg.sourceStart,
+          sourceEnd: seg.sourceEnd,
+          clipId: seg.clipId || seg.id,
+          thumbnails: seg.thumbnails,
+        };
+      });
+
+      console.log('[Upload] Updating Zustand store with:', {
+        clips: zustandClips.length,
+        segments: zustandSegments.length,
+        duration: editData.duration,
+      });
+
+      // Update Zustand store directly
+      useEditorStore.setState({
+        clips: zustandClips,
+        segments: zustandSegments,
+        duration: editData.duration,
+      });
+
+      // Also update EditorContext (for effects layers, etc.)
       setEditData(editData);
 
-      console.log("[Upload] Upload successful! Editor updated.");
+      console.log("[Upload] Upload successful! Store and context updated.");
       setUploadMessage("Upload complete! Videos ready to edit.");
 
       // Mark all files as success

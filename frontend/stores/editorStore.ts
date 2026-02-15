@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { BackendResponse } from '@/lib/data-loader';
+import { loadProjectData, type BackendResponse } from '@/lib/data-loader';
 
 // ============================================================================
 // TYPES
