@@ -29,7 +29,7 @@ export class AudioPlaybackManager {
       (layer) => layer.zIndex === 0 || layer.id.includes('main')
     );
 
-    if (!aRollLayer) return;
+    if (!aRollLayer || !aRollLayer.clips) return;
 
     // Get unique segment sources from A-roll clips
     const segmentSources = new Map<string, string>();
@@ -94,7 +94,7 @@ export class AudioPlaybackManager {
       layer => layer.zIndex === 0 || layer.id.includes('main') || layer.id.includes('video-main')
     );
 
-    if (!aRollLayer) {
+    if (!aRollLayer || !aRollLayer.clips) {
       this.stopAll();
       return;
     }
@@ -215,7 +215,7 @@ export class AudioPlaybackManager {
       layer => layer.zIndex === 0 || layer.id.includes('main') || layer.id.includes('video-main')
     );
 
-    if (!aRollLayer) return;
+    if (!aRollLayer || !aRollLayer.clips) return;
 
     // Find the A-roll clip at this timeline position
     const aRollClip = aRollLayer.clips.find(

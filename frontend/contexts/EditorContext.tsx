@@ -1,9 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import type { EditData, Clip, Transcript, Segment, Layer, Effect, AudioProperties } from '@/lib/types';
-import sampleEditData from '@/lib/sampleEdit.json';
-import mockTranscript2 from '@/lib/mockTranscript2.json';
+import { useEditorStore } from '@/stores/editorStore';
 import { generateCaptionsFromTranscript, type CaptionGeneratorOptions } from '@/lib/caption-generator';
 
 interface EditorState {
@@ -15,6 +14,7 @@ interface EditorState {
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
   renameClip: (layerId: string, oldId: string, newId: string) => void;
   getActiveClip: (time: number) => Clip | null;
+  getActiveClips: (time: number) => Clip[];
   getActiveEffects: (time: number) => Effect[];
   getSegment: (segmentId: string) => Segment | undefined;
   updateSegment: (segmentId: string, props: Partial<Segment>) => void;
@@ -36,99 +36,143 @@ interface EditorState {
 
 const EditorContext = createContext<EditorState | undefined>(undefined);
 
-// Transcript conversion types
-interface MockTranscriptWord {
-  text: string;
-  start: number;
-  end: number;
-  confidence?: number;
-  speaker?: string;
-}
+/**
+ * Convert Zustand store data (timeline.json format) to EditorContext format (EditData)
+ * This allows existing components to continue using EditorContext while reading from timeline.json
+ */
+function convertZustandToEditData(
+  clips: any[],
+  segments: any[],
+  duration: number
+): EditData {
+  // Separate clips by layer
+  const mainClips = clips.filter(c => c.layer === 'main' || !c.layer);
+  const brollClips = clips.filter(c => c.layer === 'broll');
 
-interface MockTranscript {
-  transcript_id: string;
-  language_code: string;
-  text: string;
-  segments: Array<{ text: string; start: number; end: number }>;
-  words: MockTranscriptWord[];
-}
-
-// Migrate legacy clip data to segment-based architecture
-function migrateLegacyData(data: EditData): EditData {
-  // If already has segments, return as-is
-  if (data.segments && data.segments.length > 0) {
-    console.log('✅ Using existing segments:', data.segments.map(s => `${s.id} (${s.src} ${s.sourceStart}-${s.sourceEnd})`));
-    return data;
-  }
-
-  const segments: Segment[] = [];
-  const segmentMap = new Map<string, string>(); // key: src+start+end, value: segmentId
-
-  console.log('🔄 Migrating legacy data to segment-based architecture...');
-
-  // Scan all clips and extract unique segments
-  data.layers.forEach(layer => {
-    layer.clips?.forEach(clip => {
-      if (clip.src && clip.sourceStart !== undefined && clip.sourceEnd !== undefined) {
-        const key = `${clip.src}:${clip.sourceStart}:${clip.sourceEnd}`;
-
-        if (!segmentMap.has(key)) {
-          const segmentId = `segment_${segments.length + 1}`;
-          const newSegment: Segment = {
-            id: segmentId,
-            src: clip.src,
-            sourceStart: clip.sourceStart,
-            sourceEnd: clip.sourceEnd,
-          };
-
-          // Basic validation
-          if (clip.sourceStart < 0 || clip.sourceEnd <= clip.sourceStart) {
-            console.error(`  ❌ Invalid segment range for ${clip.id}: [${clip.sourceStart}s-${clip.sourceEnd}s]`);
-          }
-
-          segments.push(newSegment);
-          segmentMap.set(key, segmentId);
-          console.log(`  📦 Created ${segmentId}: ${clip.src} [${clip.sourceStart}s-${clip.sourceEnd}s]`);
-        }
-
-        // Update clip to reference segment
-        clip.segmentId = segmentMap.get(key)!;
-        console.log(`  🔗 Clip ${clip.id} → ${clip.segmentId}`);
-      }
-    });
-  });
-
-  console.log(`✅ Migration complete: ${segments.length} segments created`);
-
-  return {
-    ...data,
-    segments,
-  };
-}
-
-// Convert mockTranscript2 format (milliseconds) to Transcript format (seconds)
-function convertMockTranscript2ToTranscript(mockData: MockTranscript): Transcript {
-  return {
-    words: mockData.words.map((word: MockTranscriptWord) => ({
-      id: `word_${word.start}`,
-      text: word.text,
-      start: word.start / 1000, // Convert ms to seconds
-      end: word.end / 1000,
-      isSilence: false,
+  // Create main video layer
+  const mainLayer: Layer = {
+    id: 'video-main',
+    name: 'Video',
+    type: 'video',
+    zIndex: 0,
+    locked: false,
+    visible: true,
+    clips: mainClips.map(clip => ({
+      id: clip.id,
+      src: clip.src,
+      sourceStart: clip.sourceStart,
+      sourceEnd: clip.sourceEnd,
+      timelineStart: clip.timelineStart,
+      timelineEnd: clip.timelineEnd,
+      segmentId: clip.segmentId,
+      transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
+      opacity: 1.0,
+      zIndex: clip.zIndex ?? 0,
+      layer: clip.layer,
     })),
   };
+
+  // Create b-roll layer if there are b-roll clips
+  const layers: Layer[] = [mainLayer];
+  if (brollClips.length > 0) {
+    const brollLayer: Layer = {
+      id: 'video-broll',
+      name: 'B-Roll',
+      type: 'video',
+      zIndex: 1,
+      locked: false,
+      visible: true,
+      clips: brollClips.map(clip => ({
+        id: clip.id,
+        src: clip.src,
+        sourceStart: clip.sourceStart,
+        sourceEnd: clip.sourceEnd,
+        timelineStart: clip.timelineStart,
+        timelineEnd: clip.timelineEnd,
+        segmentId: clip.segmentId,
+        transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
+        opacity: 1.0,
+        zIndex: clip.zIndex ?? 1,
+        layer: clip.layer,
+      })),
+    };
+    layers.push(brollLayer);
+  }
+
+  // Convert Zustand segments to EditorContext segments
+  const convertedSegments: Segment[] = segments.map(seg => ({
+    id: seg.id,
+    src: seg.sourceVideo,
+    sourceStart: seg.sourceStart,
+    sourceEnd: seg.sourceEnd,
+    type: 'video',
+  }));
+
+  console.log('🔄 EditorContext conversion:', {
+    inputSegments: segments.length,
+    outputSegments: convertedSegments.length,
+    firstSegment: convertedSegments[0],
+    inputClips: clips.length,
+    mainClips: mainClips.length,
+    brollClips: brollClips.length,
+    outputLayers: layers.length
+  });
+
+  return {
+    duration,
+    layers,
+    segments: convertedSegments,
+  };
 }
 
-export function EditorProvider({ children }: { children: React.ReactNode }) {
-  const [editData, setEditData] = useState<EditData>(() =>
-    migrateLegacyData(sampleEditData as unknown as EditData)
+/**
+ * Convert Zustand segments with words to Transcript format
+ */
+function convertZustandToTranscript(segments: any[]): Transcript {
+  const allWords = segments.flatMap(seg =>
+    seg.words.map((word: any, idx: number) => ({
+      id: `${seg.id}-word-${idx}`,
+      text: word.text,
+      start: word.start,
+      end: word.end,
+      isSilence: false,
+    }))
   );
+
+  return { words: allWords };
+}
+
+// Legacy types removed - no longer needed since we use timeline.json now
+
+export function EditorProvider({ children }: { children: React.ReactNode }) {
+  // Get data from Zustand store (timeline.json via data-loader)
+  const zustandClips = useEditorStore(state => state.clips);
+  const zustandSegments = useEditorStore(state => state.segments);
+  const zustandDuration = useEditorStore(state => state.duration);
+
+  // Convert Zustand data to EditorContext format
+  const [editData, setEditData] = useState<EditData>(() =>
+    convertZustandToEditData(zustandClips, zustandSegments, zustandDuration)
+  );
+
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [selectedEffectId, setSelectedEffectId] = useState<string | null>(null);
+
   const [transcript, setTranscript] = useState<Transcript>(() =>
-    convertMockTranscript2ToTranscript(mockTranscript2 as MockTranscript)
+    convertZustandToTranscript(zustandSegments)
   );
+
+  // Update editData when Zustand store changes
+  useEffect(() => {
+    console.log('📊 EditorContext syncing from Zustand store:', {
+      clips: zustandClips.length,
+      segments: zustandSegments.length,
+      duration: zustandDuration
+    });
+    setEditData(convertZustandToEditData(zustandClips, zustandSegments, zustandDuration));
+    setTranscript(convertZustandToTranscript(zustandSegments));
+  }, [zustandClips, zustandSegments, zustandDuration]);
 
   const updateClip = useCallback((layerId: string, clipId: string, props: Partial<Clip>) => {
     setEditData((prevData) => ({
@@ -178,6 +222,25 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
       if (activeClip) return activeClip;
     }
     return null;
+  }, [editData]);
+
+  // Get all active clips at a given time, sorted by zIndex (lowest first for rendering order)
+  const getActiveClips = useCallback((time: number): Clip[] => {
+    const activeClips: Clip[] = [];
+
+    editData.layers
+      .filter(l => l.type === 'video' && l.clips)
+      .forEach(layer => {
+        const activeClip = layer.clips?.find(
+          (clip) => time >= clip.timelineStart && time < clip.timelineEnd
+        );
+        if (activeClip) {
+          activeClips.push(activeClip);
+        }
+      });
+
+    // Sort by zIndex (lowest first - render bottom to top)
+    return activeClips.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
   }, [editData]);
 
   const getActiveEffects = useCallback((time: number): Effect[] => {
@@ -351,7 +414,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const wrappedSetEditData = useCallback((data: EditData) => {
-    setEditData(migrateLegacyData(data));
+    // Note: This is now a no-op or could sync back to Zustand if needed
+    console.warn('⚠️ setEditData called on EditorContext - this is read-only from timeline.json now');
+    setEditData(data);
   }, []);
 
   const autoGenerateCaptions = useCallback((layerId: string, options?: CaptionGeneratorOptions) => {
@@ -512,6 +577,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     updateClip,
     renameClip,
     getActiveClip,
+    getActiveClips,
     getActiveEffects,
     getSegment,
     updateSegment,

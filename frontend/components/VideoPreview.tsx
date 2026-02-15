@@ -398,7 +398,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     // Seek audio as well
     if (audioManagerRef.current) {
-      await audioManagerRef.current.seek(time, activeClip);
+      await audioManagerRef.current.seek(time);
     }
 
     await renderFrame();

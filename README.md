@@ -4,12 +4,14 @@
 
 ### Setup
 - Python: **3.13 recommended** (your install log shows Python 3.14 fails building `pydantic-core`)
+- **FFmpeg** must be installed and available in PATH (for automatic audio extraction from video files)
 - Create and activate a virtualenv (recommended)
 - Install deps:
   - `pip install -r backend/requirements.txt`
 - Set environment variables:
   - `ASSEMBLYAI_API_KEY`
   - `GEMINI_API_KEY`
+
 
 You can use the template at `backend/env.example` and copy it to a local `.env` in `backend/` (or export vars in your shell).
 

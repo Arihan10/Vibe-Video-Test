@@ -40,6 +40,7 @@ env/
 
 .claude/
 
+# Video files
 frontend/lib/IMG_0660.MOV
 frontend/lib/IMG_0661.MOV
 frontend/lib/IMG_0682.MOV

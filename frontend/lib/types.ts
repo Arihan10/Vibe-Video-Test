@@ -34,6 +34,8 @@ export interface Clip {
   trimEnd?: number;   // Offset from segment's sourceStart (default segment duration)
   transform: Transform;
   opacity?: number;
+  zIndex?: number;    // Rendering priority (higher = on top)
+  layer?: string;     // Layer identifier (e.g., "main", "broll")
 
   // Audio properties (only applies to A-roll video clips with embedded audio)
   audio?: AudioProperties;

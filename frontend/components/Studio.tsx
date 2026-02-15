@@ -1,24 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
-import { EditorProvider, useEditor } from '@/contexts/EditorContext';
+import { EditorProvider } from '@/contexts/EditorContext';
 import { usePlayer } from '@/contexts/PlayerContext';
 import SegmentDisplay from './SegmentDisplay';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
-import { transcriptStorage, type TranscriptData } from '@/lib/storage/transcripts';
-import type { Transcript, TranscriptWord } from '@/lib/types';
+import type { TranscriptData } from '@/lib/storage/transcripts';
 
 function StudioContent() {
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(true);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false); // Changed to false - using reese_recordings data
   const [leftWidth, setLeftWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [rightWidth, setRightWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [isResizingLeft, setIsResizingLeft] = useState(false);
   const [isResizingRight, setIsResizingRight] = useState(false);
-  const { editData, setEditData, setTranscript } = useEditor();
+  // const { editData, setEditData, setTranscript } = useEditor(); // TODO: Remove EditorContext later
   const { setDuration } = usePlayer();
 
   const handleLeftResize = (e: React.MouseEvent) => {
@@ -66,60 +65,16 @@ function StudioContent() {
   };
 
   const handleVideoUploaded = async (_file: File, duration: number, videoUrl: string) => {
-    // Create a new edit data with the uploaded video using segment-based architecture
-    const segmentId = 'segment_uploaded_1';
-    const newEditData = {
-      duration: duration,
-      segments: [
-        {
-          id: segmentId,
-          src: videoUrl,
-          sourceStart: 0,
-          sourceEnd: duration,
-        },
-      ],
-      layers: [
-        {
-          id: 'Video',
-          zIndex: 1,
-          clips: [
-            {
-              id: 'Uploaded Video',
-              segmentId: segmentId,
-              timelineStart: 0,
-              timelineEnd: duration,
-              transform: { x: 0, y: 0, scale: 1, rotation: 0 },
-              opacity: 1.0,
-            },
-          ],
-        },
-      ],
-    };
-
-    setEditData(newEditData);
+    // TODO: Implement video upload with new architecture
+    console.log('Video uploaded:', { duration, videoUrl });
     setDuration(duration);
     setIsUploadModalOpen(false);
   };
 
   const handleTranscriptReady = (videoId: string, transcriptData: TranscriptData) => {
-    // Convert the AssemblyAI format to our app's format
-    const words: TranscriptWord[] = transcriptData.words.map((word, index) => ({
-      id: `w${index + 1}`,
-      text: word.text,
-      start: word.start, // Already in seconds from our API
-      end: word.end,     // Already in seconds from our API
-    }));
-
-    const transcript: Transcript = { words };
-    setTranscript(transcript);
-
-    console.log(`Transcript ready for video ${videoId}:`, transcript);
+    // TODO: Implement transcript integration with new architecture
+    console.log(`Transcript ready for video ${videoId}:`, transcriptData);
   };
-
-  // Sync duration from editData to player
-  useEffect(() => {
-    setDuration(editData.duration);
-  }, [editData.duration, setDuration]);
 
   return (
     <div className="flex flex-col h-screen bg-[#0a0a0a] overflow-hidden">
