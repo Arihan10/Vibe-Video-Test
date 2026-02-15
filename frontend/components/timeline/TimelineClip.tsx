@@ -14,12 +14,13 @@ interface TimelineClipProps {
   onResize?: (newStart: number, newEnd: number, newTrimStart: number, newTrimEnd: number) => void;
   otherClips: Clip[]; // Other clips in the same layer for collision detection
   segmentDuration?: number; // Duration of the source segment for resize constraints
-  thumbnails?: string[]; // Thumbnail preview images
+  thumbnails?: string[]; // Thumbnail preview images (one per second of entire video)
+  segmentSourceStart?: number; // Start time of segment in source video (for thumbnail indexing)
   onAudioUpdate?: (audioProps: Partial<AudioProperties>) => void; // Update audio properties
   sourcePath?: string; // Path to source video file (for waveform)
 }
 
-export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, onRename, onResize, otherClips, segmentDuration, thumbnails, onAudioUpdate, sourcePath }: TimelineClipProps) {
+export default function TimelineClip({ clip, duration, isActive, onClick, onDrag, onRename, onResize, otherClips, segmentDuration, thumbnails, segmentSourceStart = 0, onAudioUpdate, sourcePath }: TimelineClipProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState<'left' | 'right' | null>(null);
   const [hasCollision, setHasCollision] = useState(false);
@@ -165,35 +166,86 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
       const deltaX = moveEvent.clientX - e.clientX;
       const deltaTime = (deltaX / rect.width) * duration;
 
+      const snapThreshold = 0.1; // Snap within 0.1 seconds
+
       if (edge === 'left') {
         // Resizing from left: changes timelineStart and trimStart
-        const newTimelineStart = Math.max(0, clip.timelineStart + deltaTime);
+        let newTimelineStart = Math.max(0, clip.timelineStart + deltaTime);
+
+        // Collision detection: don't allow overlapping other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+
+          // If resizing left would overlap with this clip, clamp to its end
+          if (newTimelineStart < otherClip.timelineEnd && clip.timelineEnd > otherClip.timelineStart) {
+            // This clip overlaps with otherClip, so clamp newTimelineStart
+            if (newTimelineStart < otherClip.timelineEnd) {
+              newTimelineStart = otherClip.timelineEnd;
+            }
+          }
+        });
+
+        // Snap to other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+          // Snap to other clip's end
+          if (Math.abs(newTimelineStart - otherClip.timelineEnd) < snapThreshold) {
+            newTimelineStart = otherClip.timelineEnd;
+          }
+        });
+
+        // Snap to timeline start
+        if (Math.abs(newTimelineStart) < snapThreshold) {
+          newTimelineStart = 0;
+        }
+
         const timelineDelta = newTimelineStart - clip.timelineStart;
 
-        // Calculate new trim start (can't go below 0, can't exceed trimEnd)
-        const newTrimStart = Math.max(0, Math.min(currentTrimEnd - 0.1, currentTrimStart + timelineDelta));
+        // Calculate new trim start (can go negative to extend before segment start)
+        const newTrimStart = currentTrimStart + timelineDelta;
 
-        // Clamp timeline start so clip duration matches available source
-        const availableSourceDuration = currentTrimEnd - newTrimStart;
-        const clampedTimelineStart = clip.timelineEnd - availableSourceDuration;
-
-        if (onResize) {
-          onResize(clampedTimelineStart, clip.timelineEnd, newTrimStart, currentTrimEnd);
+        // Only resize if we're not making the clip too small
+        if (currentTrimEnd - newTrimStart >= 0.1) {
+          if (onResize) {
+            onResize(newTimelineStart, clip.timelineEnd, newTrimStart, currentTrimEnd);
+          }
         }
       } else {
         // Resizing from right: changes timelineEnd and trimEnd
-        const newTimelineEnd = clip.timelineEnd + deltaTime;
+        let newTimelineEnd = clip.timelineEnd + deltaTime;
+
+        // Collision detection: don't allow overlapping other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+
+          // If resizing right would overlap with this clip, clamp to its start
+          if (newTimelineEnd > otherClip.timelineStart && clip.timelineStart < otherClip.timelineEnd) {
+            // This clip overlaps with otherClip, so clamp newTimelineEnd
+            if (newTimelineEnd > otherClip.timelineStart) {
+              newTimelineEnd = otherClip.timelineStart;
+            }
+          }
+        });
+
+        // Snap to other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+          // Snap to other clip's start
+          if (Math.abs(newTimelineEnd - otherClip.timelineStart) < snapThreshold) {
+            newTimelineEnd = otherClip.timelineStart;
+          }
+        });
+
         const timelineDelta = newTimelineEnd - clip.timelineEnd;
 
-        // Calculate new trim end (can't go below trimStart, can't exceed segment duration)
-        const newTrimEnd = Math.min(segmentDuration, Math.max(currentTrimStart + 0.1, currentTrimEnd + timelineDelta));
+        // Calculate new trim end (allow extending beyond segment - Timeline will handle segment extension)
+        const newTrimEnd = currentTrimEnd + timelineDelta;
 
-        // Clamp timeline end so clip duration matches available source
-        const availableSourceDuration = newTrimEnd - currentTrimStart;
-        const clampedTimelineEnd = clip.timelineStart + availableSourceDuration;
-
-        if (onResize) {
-          onResize(clip.timelineStart, clampedTimelineEnd, currentTrimStart, newTrimEnd);
+        // Only resize if we're not making the clip too small
+        if (newTrimEnd - currentTrimStart >= 0.1) {
+          if (onResize) {
+            onResize(clip.timelineStart, newTimelineEnd, currentTrimStart, newTrimEnd);
+          }
         }
       }
     };
@@ -270,45 +322,65 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
     >
       {/* Thumbnail background */}
       {thumbnails && thumbnails.length > 0 && (
-        <div className="absolute inset-0 flex">
-          {(() => {
-            const thumbnailGenerationInterval = 0.2; // Thumbnails generated every 0.2s
-            const thumbnailDisplayInterval = 1.0; // Display one thumbnail per second
-            const clipSourceDuration = clipDuration;
+        <div className="absolute inset-0 overflow-hidden">
+          <div className="flex h-full" style={{ position: 'relative' }}>
+            {(() => {
+              const thumbnailInterval = 1.0; // Thumbnails generated every 1 second
 
-            // Calculate which thumbnails to display
-            const startThumbnailIndex = Math.floor(trimStart / thumbnailGenerationInterval);
+              // Calculate thumbnail width as a percentage of the clip
+              // Each thumbnail represents 1 second, so its width should be (1 second / clipDuration) * 100%
+              const thumbnailWidthPercent = (thumbnailInterval / clipDuration) * 100;
 
-            const thumbnailsToShow: string[] = [];
+              // Convert trimStart (relative to segment) to absolute video time
+              const absoluteStartTime = segmentSourceStart + trimStart;
 
-            // Get thumbnails at display interval (every ~1 second)
-            for (let time = 0; time < clipSourceDuration; time += thumbnailDisplayInterval) {
-              const thumbnailIndex = startThumbnailIndex + Math.floor(time / thumbnailGenerationInterval);
-              if (thumbnailIndex < thumbnails.length) {
-                thumbnailsToShow.push(thumbnails[thumbnailIndex]);
+              // Calculate which thumbnail to start from
+              const startThumbnailIndex = Math.floor(absoluteStartTime / thumbnailInterval);
+
+              // Calculate the offset within the first thumbnail
+              // If trimStart is 2.7s and thumbnails are at 0s, 1s, 2s, 3s...
+              // We start at thumbnail index 2, but need to offset by -0.7s worth of percentage
+              const firstThumbnailTime = startThumbnailIndex * thumbnailInterval;
+              const offsetWithinFirstThumbnail = absoluteStartTime - firstThumbnailTime;
+              const leftOffsetPercent = -(offsetWithinFirstThumbnail / thumbnailInterval) * thumbnailWidthPercent;
+
+              // Calculate how many thumbnails we need to fill the clip width
+              const thumbnailsNeeded = Math.ceil(clipDuration / thumbnailInterval) + 2; // +2 for partial thumbnails at edges
+
+              const thumbnailsToShow: string[] = [];
+              for (let i = 0; i < thumbnailsNeeded; i++) {
+                const thumbnailIndex = startThumbnailIndex + i;
+                if (thumbnailIndex >= 0 && thumbnailIndex < thumbnails.length) {
+                  thumbnailsToShow.push(thumbnails[thumbnailIndex]);
+                }
               }
-            }
 
-            // Calculate width percentage for each thumbnail to fill the clip evenly
-            const thumbnailWidthPercent = thumbnailsToShow.length > 0
-              ? 100 / thumbnailsToShow.length
-              : 100;
-
-            return thumbnailsToShow.map((thumb, idx) => (
-              <img
-                key={idx}
-                src={thumb}
-                alt=""
-                className="h-full object-cover"
-                style={{ width: `${thumbnailWidthPercent}%` }}
-              />
-            ));
-          })()}
+              return (
+                <div
+                  className="flex h-full"
+                  style={{
+                    position: 'relative',
+                    left: `${leftOffsetPercent}%`
+                  }}
+                >
+                  {thumbnailsToShow.map((thumb, idx) => (
+                    <img
+                      key={idx}
+                      src={thumb}
+                      alt=""
+                      className="h-full object-cover flex-shrink-0"
+                      style={{ width: `${thumbnailWidthPercent}%` }}
+                    />
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
         </div>
       )}
 
-      {/* Audio waveform (if audio exists) */}
-      {clip.audio && sourcePath && (
+      {/* Audio waveform - disabled to show thumbnails clearly */}
+      {/* {clip.audio && sourcePath && (
         <AudioWaveform
           src={sourcePath}
           sourceStart={clip.trimStart ?? 0}
@@ -318,18 +390,18 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
           fadeIn={clip.audio.fadeIn}
           fadeOut={clip.audio.fadeOut}
         />
-      )}
+      )} */}
 
-      {/* Colored overlay */}
+      {/* Colored overlay - very subtle tint */}
       <div
         className={`absolute inset-0 ${
           isDragging && hasCollision
-            ? 'bg-yellow-600/80'
+            ? 'bg-yellow-600/30'
             : isDragging || isResizing
-            ? 'bg-blue-600/60'
+            ? 'bg-blue-600/20'
             : isActive
-            ? 'bg-blue-500/40'
-            : 'bg-gradient-to-r from-[#4a9bb5]/60 to-[#5ab3d1]/60'
+            ? 'bg-blue-500/10'
+            : 'bg-gradient-to-r from-[#4a9bb5]/5 to-[#5ab3d1]/5'
         }`}
         style={{ transition: 'background-color 150ms' }}
       />

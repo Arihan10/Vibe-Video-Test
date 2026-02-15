@@ -14,7 +14,7 @@
       "clips": [
         {
           "id": "clip1",
-          "src": "/videos/IMG_0660.MOV",
+          "src": "/videos/IMG_0644.MOV",
           "sourceStart": 0.0,
           "sourceEnd": 5.0,
           "timelineStart": 0.0,
@@ -84,9 +84,9 @@
           "id": "broll1",
           "src": "/videos/IMG_0660.MOV",
           "sourceStart": 3.0,
-          "sourceEnd": 6.0,
+          "sourceEnd": 4.5,
           "timelineStart": 7.0,
-          "timelineEnd": 10.0,
+          "timelineEnd": 9.0,
           "transform": {
             "x": 0,
             "y": 0,

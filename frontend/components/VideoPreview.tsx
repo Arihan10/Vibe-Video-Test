@@ -27,7 +27,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   // Generate thumbnails for a video segment
   const generateThumbnails = useCallback(async (video: HTMLVideoElement, segment: Segment): Promise<string[]> => {
     const thumbnails: string[] = [];
-    const thumbnailInterval = 0.2; // Generate thumbnail every 0.2 seconds (5 per second)
+    const thumbnailInterval = 1.0; // Generate thumbnail every 1 second
     const thumbnailWidth = 80;
     const thumbnailHeight = 142;
 
@@ -37,27 +37,61 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return thumbnails;
 
-    // Capture thumbnails at regular intervals
-    for (let time = segment.sourceStart; time < segment.sourceEnd; time += thumbnailInterval) {
+    // Capture thumbnails for the ENTIRE video at regular intervals (1 per second)
+    const videoDuration = video.duration;
+    console.log(`Generating ${Math.ceil(videoDuration)} thumbnails for video (${videoDuration.toFixed(2)}s)`);
+
+    for (let time = 0; time < videoDuration; time += thumbnailInterval) {
       try {
-        // Seek to the time
-        video.currentTime = Math.min(time, segment.sourceEnd - 0.01);
+        // Seek to the time (add small offset to avoid black frames at 0s)
+        const seekTime = time === 0 ? 0.1 : time;
+
+        // Set current time and wait for seeked event
+        video.currentTime = Math.min(seekTime, videoDuration - 0.01);
+
         await new Promise<void>((resolve) => {
+          let resolved = false;
           const onSeeked = () => {
+            if (resolved) return;
+            resolved = true;
             video.removeEventListener('seeked', onSeeked);
             resolve();
           };
           video.addEventListener('seeked', onSeeked);
-          // Add timeout in case seeked never fires
-          setTimeout(() => resolve(), 100);
+          // Timeout fallback
+          setTimeout(() => {
+            if (!resolved) {
+              resolved = true;
+              video.removeEventListener('seeked', onSeeked);
+              resolve();
+            }
+          }, 300);
         });
 
-        // Draw the frame to canvas
+        // Wait for frame to fully decode
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        // Verify we're at the right time
+        const actualTime = video.currentTime;
+        if (Math.abs(actualTime - seekTime) > 0.5) {
+          console.warn(`Seek failed: wanted ${seekTime.toFixed(2)}s, got ${actualTime.toFixed(2)}s - video may have ended`);
+          // Stop generating thumbnails if seek is failing (we've reached the end)
+          break;
+        }
+
+        // Clear canvas before drawing
+        ctx.clearRect(0, 0, thumbnailWidth, thumbnailHeight);
+
+        // Draw the frame
         ctx.drawImage(video, 0, 0, thumbnailWidth, thumbnailHeight);
 
         // Convert to data URL
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
         thumbnails.push(dataUrl);
+
+        if (time % 5 === 0) {
+          console.log(`Generated thumbnail ${thumbnails.length} at ${seekTime.toFixed(2)}s`);
+        }
       } catch (error) {
         console.error('Failed to generate thumbnail:', error);
       }
@@ -80,6 +114,17 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     return () => {
       rendererRef.current?.dispose();
       rendererRef.current = null;
+    };
+  }, []);
+
+  // Cleanup video pool on component unmount only
+  useEffect(() => {
+    return () => {
+      videoPoolRef.current.forEach(video => {
+        video.src = '';
+        video.load();
+      });
+      videoPoolRef.current.clear();
     };
   }, []);
 
@@ -107,7 +152,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       video.src = videoSrc;
 
       // Capture video duration when loaded
-      video.onloadedmetadata = async () => {
+      video.onloadedmetadata = () => {
         durationsMap.set(segment.id, video.duration);
 
         // Validate segment range
@@ -119,13 +164,26 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           );
         }
 
-        // Generate thumbnails if not already present
-        if (!segment.thumbnails) {
-          console.log(`🖼️  Generating thumbnails for segment ${segment.id}...`);
-          const thumbnails = await generateThumbnails(video, segment);
-          updateSegment(segment.id, { thumbnails });
-          console.log(`✅ Generated ${thumbnails.length} thumbnails for ${segment.id}`);
+        // Update duration immediately
+        if (segment.duration !== video.duration) {
+          updateSegment(segment.id, { duration: video.duration });
         }
+      };
+
+      // Wait for video to be fully buffered before generating thumbnails
+      video.oncanplaythrough = async () => {
+        const needsThumbnails = !segment.thumbnails || segment.thumbnails.length === 0;
+
+        if (needsThumbnails) {
+          console.log(`📹 Video ${segment.id} fully loaded, generating thumbnails...`);
+          const thumbnails = await generateThumbnails(video, segment);
+          if (thumbnails.length > 0) {
+            updateSegment(segment.id, { thumbnails });
+          }
+        }
+
+        // Remove the listener to prevent it from firing multiple times
+        video.oncanplaythrough = null;
       };
 
       video.load();
@@ -146,13 +204,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       }
     });
 
-    return () => {
-      videoPool.forEach(video => {
-        video.src = '';
-        video.load();
-      });
-      videoPool.clear();
-    };
+    // No cleanup needed - video elements persist in ref
+    // They're only removed when segments are deleted (handled above)
   }, [editData.segments, generateThumbnails, updateSegment]);
 
   // Initialize audio playback manager
@@ -186,7 +239,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     const activeClip = getActiveClip(currentTime);
     audioManagerRef.current.update(currentTime, isPlaying, activeClip);
-  }, [currentTime, isPlaying, getActiveClip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
@@ -299,7 +353,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     } else {
       renderer.clear();
     }
-  }, [currentTime, isPlaying, getActiveClip, getActiveEffects, getSegment]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
@@ -347,7 +402,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     }
 
     await renderFrame();
-  }, [getActiveClip, getSegment, renderFrame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renderFrame]);
 
   // Expose RenderSurface interface
   useImperativeHandle(ref, () => ({
@@ -398,7 +454,10 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     if (!video) return;
 
     // Calculate exact source time for this clip at current timeline position
-    const sourceTime = segment.sourceStart + (currentTime - activeClip.timelineStart);
+    // Account for trimStart: where we start within the segment
+    const trimStart = activeClip.trimStart ?? 0;
+    const progressThroughClip = currentTime - activeClip.timelineStart;
+    const sourceTime = segment.sourceStart + trimStart + progressThroughClip;
 
     // Get actual video duration
     const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
@@ -417,7 +476,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     if (needsSeek) {
       // Force video to exact position (clamped to valid range)
       const clampedSourceTime = Math.min(sourceTime, videoDuration - 0.01);
-      console.log(`🎯 Seeking ${activeClip.id} (segment: ${segment.id}) to source time: ${clampedSourceTime.toFixed(2)}s`);
       video.currentTime = clampedSourceTime;
       lastTimeRef.current = currentTime;
     } else if (!sourceTimeValid && isPlaying) {
@@ -432,7 +490,6 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       if (activeVideoRef.current && !activeVideoRef.current.paused) {
         activeVideoRef.current.pause();
       }
-      console.log(`🔄 Switching to clip: ${activeClip.id}, segment: ${segment.id}`);
       activeVideoRef.current = video;
     }
 
@@ -454,6 +511,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       const clipStart = activeClip.timelineStart;
       const clipEnd = activeClip.timelineEnd;
       const segmentStart = segment.sourceStart;
+      const clipTrimStart = activeClip.trimStart ?? 0;
 
       const handleTimeUpdate = () => {
         // Only process if this is still the active video
@@ -463,7 +521,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         }
 
         const videoTime = video.currentTime;
-        const timelineTime = clipStart + (videoTime - segmentStart);
+        // Account for trimStart: convert video time to timeline time
+        const timelineTime = clipStart + (videoTime - segmentStart - clipTrimStart);
 
         // Check if we're at the end of the actual video file
         const videoDuration = videoDurationsRef.current.get(segmentId) || video.duration;
@@ -500,7 +559,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         if (!v.paused) v.pause();
       });
     }
-  }, [currentTime, isPlaying, getActiveClip, getSegment, setCurrentTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTime, isPlaying]);
 
   // Continuous rendering loop
   useEffect(() => {
