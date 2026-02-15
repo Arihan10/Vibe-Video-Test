@@ -5,6 +5,7 @@ import sys
 import time
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 def log_step(step: int, total: int, message: str):
     """Log a step in the process."""
@@ -95,19 +96,17 @@ def download_enhanced_audio(audio_url: str, original_file_path: str, job_id: str
     output_path = save_dir / output_filename
 
     print(f"✓ Output filename: {output_filename}")
-    print(f"\nDownloading from Adobe servers...")
-
-    # Adobe returns relative URLs, so we need to prepend the base URL
-    if audio_url.startswith("/"):
-        audio_url = f"https://phonos-server-flex.adobe.io{audio_url}"
-
-    print(f"✓ Download URL: {audio_url[:80]}...")
+    print(f"\nDownloading from Adobe servers via backend...")
 
     try:
         download_start = time.time()
 
+        # Download via backend proxy endpoint (handles Adobe authentication)
+        backend_url = f"http://localhost:8000/api/download-enhanced-audio?audio_url={quote(audio_url, safe='')}"
+        print(f"✓ Using backend proxy")
+
         # Download the enhanced audio
-        response = requests.get(audio_url, timeout=60, stream=True)
+        response = requests.get(backend_url, timeout=60, stream=True)
 
         if response.ok:
             # Get total size if available

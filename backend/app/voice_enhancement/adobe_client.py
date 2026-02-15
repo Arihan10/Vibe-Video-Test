@@ -240,21 +240,33 @@ class AdobeVoiceEnhancementClient:
         Download the enhanced audio file.
 
         Final step - download the result.
+        The audio_path from Adobe API (e.g., /api/v1/enhance_speech_tracks/{id}/enhanced_audio)
+        will redirect to a pre-signed S3 URL which doesn't need authentication headers.
         """
         # The audio_path is relative, need to construct full URL
-        url = f"{self._base_url}{audio_path}"
+        if audio_path.startswith("/"):
+            url = f"{self._base_url}{audio_path}"
+        else:
+            url = audio_path
 
+        logger.info(f"Downloading enhanced audio from: {url[:80]}...")
+
+        # Follow redirects to get the S3 URL
+        # Adobe API redirects to S3, and S3 URLs don't need Adobe auth headers
         resp = requests.get(
             url,
             headers=self._headers(),
             timeout=self._timeout_s,
+            allow_redirects=True,
         )
 
         if not resp.ok:
+            logger.error(f"Audio download failed: {resp.status_code}")
             raise AdobeVoiceEnhancementError(
                 f"Audio download failed ({resp.status_code}): {resp.text}"
             )
 
+        logger.info(f"Downloaded {len(resp.content) / 1024 / 1024:.2f} MB")
         return resp.content
 
     def enhance_blocking(
