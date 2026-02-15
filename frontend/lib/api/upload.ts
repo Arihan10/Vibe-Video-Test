@@ -7,9 +7,6 @@
 
 import type { EditData, Layer, Clip, Segment } from '@/lib/types';
 
-// Backend API URL
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
-
 /**
  * Backend response types
  */
@@ -93,7 +90,7 @@ export async function uploadVideosForEditing(
   onProgress?.(0.1, 'Uploading videos...');
 
   // Upload to backend
-  const response = await fetch(`${BACKEND_URL}/api/edit`, {
+  const response = await fetch(`http://localhost:8000/api/edit`, {
     method: 'POST',
     body: formData,
   });

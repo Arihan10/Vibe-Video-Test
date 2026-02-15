@@ -22,36 +22,36 @@ interface TimelineHeaderProps {
 
 export default function TimelineHeader({ onZoomIn, onZoomOut, zoom, onUploadClick, onExportClick }: TimelineHeaderProps) {
   const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
-  const { addLayer, autoGenerateCaptions, editData } = useEditor();
+  const { addLayer, autoGenerateCaptions, selectLayer, editData } = useEditor();
 
   const waitingForEffectsLayerRef = useRef(false);
 
   const handlePrevious = () => seek(Math.max(0, currentTime - 5));
   const handleNext = () => seek(Math.min(duration, currentTime + 5));
 
-  // Watch for effects layer creation and auto-generate captions when it appears
+  // Watch for captions-only layer creation and auto-generate captions when it appears
   useEffect(() => {
     if (waitingForEffectsLayerRef.current) {
-      const effectsLayer = editData.layers.find(l => l.type === 'effects');
-      if (effectsLayer) {
-        console.log('✅ Effects layer created, generating captions...');
+      // Find the most recently created captions-only layer (empty one)
+      const captionsLayers = editData.layers.filter(l => l.type === 'effects' && l.captionsOnly);
+      // Find the one with no effects (the newly created one)
+      const emptyCaptionsLayer = captionsLayers.find(l => !l.effects || l.effects.length === 0);
+
+      if (emptyCaptionsLayer) {
+        console.log('✅ Captions-only layer created, generating captions...', emptyCaptionsLayer.id);
         waitingForEffectsLayerRef.current = false;
-        autoGenerateCaptions(effectsLayer.id);
+        autoGenerateCaptions(emptyCaptionsLayer.id);
+        // Select the new captions layer
+        selectLayer(emptyCaptionsLayer.id);
       }
     }
-  }, [editData.layers, autoGenerateCaptions]);
+  }, [editData.layers, autoGenerateCaptions, selectLayer]);
 
   const handleAutoGenerateCaptions = () => {
-    // Find the first effects layer or create one
-    const effectsLayer = editData.layers.find(l => l.type === 'effects');
-    if (effectsLayer) {
-      autoGenerateCaptions(effectsLayer.id);
-    } else {
-      // Create a new effects layer and mark that we're waiting
-      console.log('📝 Creating effects layer for captions...');
-      waitingForEffectsLayerRef.current = true;
-      addLayer('effects');
-    }
+    // Always create a new captions-only effects layer
+    console.log('📝 Creating new captions-only layer...');
+    waitingForEffectsLayerRef.current = true;
+    addLayer('effects', { captionsOnly: true });
   };
 
   return (

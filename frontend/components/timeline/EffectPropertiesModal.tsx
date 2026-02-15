@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import type { Effect, CaptionProperties, ColorGradeProperties, BlurProperties } from '@/lib/types';
 import { getEffectDefinition } from '@/lib/effects-registry';
+import { getAllPresets, type ColorGradingPreset } from '@/lib/color-grading-presets';
 
 interface EffectPropertiesModalProps {
   effect: Effect;
@@ -175,48 +176,194 @@ export default function EffectPropertiesModal({ effect, onClose, onSave }: Effec
   };
 
   const renderColorGradeProperties = (props: ColorGradeProperties) => {
+    const presets = getAllPresets();
+
+    const handlePresetSelect = (preset: ColorGradingPreset) => {
+      setProperties(preset.properties);
+    };
+
+    // Check if current values match a preset (compare all properties)
+    const currentPreset = presets.find(
+      preset =>
+        preset.properties.brightness === props.brightness &&
+        preset.properties.contrast === props.contrast &&
+        preset.properties.saturation === props.saturation &&
+        (preset.properties.temperature ?? 0) === (props.temperature ?? 0) &&
+        (preset.properties.tint ?? 0) === (props.tint ?? 0) &&
+        (preset.properties.highlights ?? 0) === (props.highlights ?? 0) &&
+        (preset.properties.shadows ?? 0) === (props.shadows ?? 0) &&
+        (preset.properties.vibrance ?? 0) === (props.vibrance ?? 0) &&
+        (preset.properties.hue ?? 0) === (props.hue ?? 0)
+    );
+
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
+        {/* Presets Section */}
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Brightness: {props.brightness}
-          </label>
-          <input
-            type="range"
-            value={props.brightness}
-            onChange={(e) => setProperties({ ...props, brightness: Number(e.target.value) })}
-            min={-100}
-            max={100}
-            className="w-full"
-          />
+          <label className="block text-sm font-medium text-gray-300 mb-3">Presets</label>
+          <div className="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-2">
+            {presets.map((preset) => {
+              const isActive = currentPreset?.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  onClick={() => handlePresetSelect(preset)}
+                  className={`flex flex-col items-center justify-center gap-1 p-3 rounded-lg border transition-all ${
+                    isActive
+                      ? 'bg-blue-600 border-blue-500 text-white'
+                      : 'bg-[#0f0f0f] border-gray-700 text-gray-300 hover:bg-[#1a1a1a] hover:border-gray-600'
+                  }`}
+                  title={preset.description}
+                >
+                  <span className="text-sm font-semibold text-center leading-tight">{preset.name}</span>
+                  <span className="text-[10px] opacity-70">{preset.description.split(',')[0]}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Contrast: {props.contrast}
-          </label>
-          <input
-            type="range"
-            value={props.contrast}
-            onChange={(e) => setProperties({ ...props, contrast: Number(e.target.value) })}
-            min={-100}
-            max={100}
-            className="w-full"
-          />
-        </div>
+        {/* Manual Controls */}
+        <div className="border-t border-gray-700 pt-4">
+          <label className="block text-sm font-medium text-gray-300 mb-3">Manual Adjustments</label>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Saturation: {props.saturation}
-          </label>
-          <input
-            type="range"
-            value={props.saturation}
-            onChange={(e) => setProperties({ ...props, saturation: Number(e.target.value) })}
-            min={-100}
-            max={100}
-            className="w-full"
-          />
+          <div className="space-y-4">
+            {/* Basic Adjustments */}
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Brightness: {props.brightness}
+              </label>
+              <input
+                type="range"
+                value={props.brightness}
+                onChange={(e) => setProperties({ ...props, brightness: Number(e.target.value) })}
+                min={-100}
+                max={100}
+                className="w-full accent-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Contrast: {props.contrast}
+              </label>
+              <input
+                type="range"
+                value={props.contrast}
+                onChange={(e) => setProperties({ ...props, contrast: Number(e.target.value) })}
+                min={-100}
+                max={100}
+                className="w-full accent-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Saturation: {props.saturation}
+              </label>
+              <input
+                type="range"
+                value={props.saturation}
+                onChange={(e) => setProperties({ ...props, saturation: Number(e.target.value) })}
+                min={-100}
+                max={100}
+                className="w-full accent-blue-500"
+              />
+            </div>
+
+            {/* Color Temperature & Tint */}
+            <div className="border-t border-gray-700/50 pt-3 mt-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">
+                  Temperature: {props.temperature ?? 0} <span className="text-xs opacity-60">(Cool ← → Warm)</span>
+                </label>
+                <input
+                  type="range"
+                  value={props.temperature ?? 0}
+                  onChange={(e) => setProperties({ ...props, temperature: Number(e.target.value) })}
+                  min={-100}
+                  max={100}
+                  className="w-full accent-orange-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Tint: {props.tint ?? 0} <span className="text-xs opacity-60">(Green ← → Magenta)</span>
+              </label>
+              <input
+                type="range"
+                value={props.tint ?? 0}
+                onChange={(e) => setProperties({ ...props, tint: Number(e.target.value) })}
+                min={-100}
+                max={100}
+                className="w-full accent-pink-500"
+              />
+            </div>
+
+            {/* Highlights & Shadows */}
+            <div className="border-t border-gray-700/50 pt-3 mt-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">
+                  Highlights: {props.highlights ?? 0}
+                </label>
+                <input
+                  type="range"
+                  value={props.highlights ?? 0}
+                  onChange={(e) => setProperties({ ...props, highlights: Number(e.target.value) })}
+                  min={-100}
+                  max={100}
+                  className="w-full accent-yellow-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Shadows: {props.shadows ?? 0}
+              </label>
+              <input
+                type="range"
+                value={props.shadows ?? 0}
+                onChange={(e) => setProperties({ ...props, shadows: Number(e.target.value) })}
+                min={-100}
+                max={100}
+                className="w-full accent-purple-500"
+              />
+            </div>
+
+            {/* Advanced */}
+            <div className="border-t border-gray-700/50 pt-3 mt-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">
+                  Vibrance: {props.vibrance ?? 0} <span className="text-xs opacity-60">(Smart saturation)</span>
+                </label>
+                <input
+                  type="range"
+                  value={props.vibrance ?? 0}
+                  onChange={(e) => setProperties({ ...props, vibrance: Number(e.target.value) })}
+                  min={-100}
+                  max={100}
+                  className="w-full accent-green-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Hue Shift: {props.hue ?? 0}° <span className="text-xs opacity-60">(Color rotation)</span>
+              </label>
+              <input
+                type="range"
+                value={props.hue ?? 0}
+                onChange={(e) => setProperties({ ...props, hue: Number(e.target.value) })}
+                min={-180}
+                max={180}
+                className="w-full accent-red-500"
+              />
+            </div>
+          </div>
         </div>
       </div>
     );

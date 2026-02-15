@@ -1,11 +1,52 @@
 /**
  * Data Loader
  *
- * Processes backend_response.json (sequencing + metadata)
+ * Processes backend response (sequencing + metadata)
  * to generate unified state for the video editor.
  */
 
-import backendResponse from '@/lib/backend_response.json';
+import staticBackendResponse from '@/lib/backend_response.json';
+import { getFileUrl } from '@/lib/file-mapping';
+
+// Backend response structure
+export interface BackendResponse {
+  sequencing: {
+    final_transcript: string;
+    timeline: Array<{
+      file: string;
+      transcript: string;
+      start: number;
+      end: number;
+      effects?: any;
+      overlay?: {
+        file: string;
+        start: number;
+        end: number;
+        at: number;
+      };
+    }>;
+  };
+  metadata: {
+    total_clips: number;
+    successful: number;
+    failed: number;
+    results: Array<{
+      clip_id: string;
+      success: boolean;
+      error: string | null;
+      result: {
+        transcription: {
+          words: Array<{
+            text: string;
+            start: number;
+            end: number;
+            speaker: string;
+          }>;
+        };
+      };
+    }>;
+  };
+}
 
 interface Word {
   text: string;
@@ -65,9 +106,14 @@ const CLIP_TO_VIDEO_MAP: Record<string, string> = {
 
 /**
  * Main function to load and process project data
+ * @param dynamicResponse Optional backend response to use instead of static JSON
  */
-export function loadProjectData(): ProjectData {
+export function loadProjectData(dynamicResponse?: BackendResponse): ProjectData {
+  // Use dynamic response if provided, otherwise fall back to static JSON
+  const backendResponse = dynamicResponse || staticBackendResponse;
+
   console.log('🚀🚀🚀 DATA LOADER STARTING - Backend Response 🚀🚀🚀');
+  console.log('Using:', dynamicResponse ? 'DYNAMIC backend response' : 'STATIC backend_response.json');
   console.log('Timeline entries to process:', backendResponse.sequencing.timeline.length);
 
   const clips: TimelineClip[] = [];
@@ -75,7 +121,7 @@ export function loadProjectData(): ProjectData {
   let currentTimelinePosition = 0;
   let brollCounter = 0; // Counter for b-roll clip IDs
 
-  // Process each timeline entry from backend_response.json
+  // Process each timeline entry from backend response
   backendResponse.sequencing.timeline.forEach((entry: any, index: number) => {
     const fileId = entry.file; // e.g., "clip_3"
     const text = entry.transcript;
@@ -155,9 +201,19 @@ export function loadProjectData(): ProjectData {
     const segmentIdStr = `segment-${index}`;
 
     // Get the actual video file for this clip
-    const videoFileName = CLIP_TO_VIDEO_MAP[fileId] || 'IMG_7397.MOV';
-    const videoPath = `/videos/${videoFileName}`;
-    console.log(`  📹 Video: ${fileId} → ${videoFileName}`);
+    // First try to get dynamically uploaded file URL
+    const dynamicVideoUrl = getFileUrl(fileId);
+    let videoPath: string;
+
+    if (dynamicVideoUrl) {
+      videoPath = dynamicVideoUrl;
+      console.log(`  📹 Video: ${fileId} → Dynamic upload (blob URL)`);
+    } else {
+      // Fall back to static video files
+      const videoFileName = CLIP_TO_VIDEO_MAP[fileId] || 'IMG_7397.MOV';
+      videoPath = `/videos/${videoFileName}`;
+      console.log(`  📹 Video: ${fileId} → ${videoFileName}`);
+    }
 
     // Create timeline clip (main layer)
     clips.push({
@@ -175,8 +231,18 @@ export function loadProjectData(): ProjectData {
     // Process overlay (b-roll) if it exists
     if (entry.overlay) {
       const overlayFileId = entry.overlay.file;
-      const overlayVideoFile = CLIP_TO_VIDEO_MAP[overlayFileId] || 'IMG_7397.MOV';
-      const overlayVideoPath = `/videos/${overlayVideoFile}`;
+
+      // Get overlay video URL (dynamic or static)
+      const dynamicOverlayUrl = getFileUrl(overlayFileId);
+      let overlayVideoPath: string;
+
+      if (dynamicOverlayUrl) {
+        overlayVideoPath = dynamicOverlayUrl;
+      } else {
+        const overlayVideoFile = CLIP_TO_VIDEO_MAP[overlayFileId] || 'IMG_7397.MOV';
+        overlayVideoPath = `/videos/${overlayVideoFile}`;
+      }
+
       const overlayStartTime = entry.overlay.start; // milliseconds
       const overlayEndTime = entry.overlay.end; // milliseconds
       const overlayDuration = (overlayEndTime - overlayStartTime) / 1000;

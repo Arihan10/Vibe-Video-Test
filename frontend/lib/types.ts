@@ -70,6 +70,7 @@ export interface Layer {
   effects?: Effect[];
   locked?: boolean;
   visible?: boolean;
+  captionsOnly?: boolean; // If true, only caption effects can be added to this layer
 }
 
 // Complete edit data structure
@@ -171,6 +172,12 @@ export interface ColorGradeProperties extends EffectProperties {
   brightness: number; // -100 to 100
   contrast: number; // -100 to 100
   saturation: number; // -100 to 100
+  temperature?: number; // -100 to 100 (cool to warm)
+  tint?: number; // -100 to 100 (green to magenta)
+  highlights?: number; // -100 to 100 (darken to brighten highlights)
+  shadows?: number; // -100 to 100 (darken to brighten shadows)
+  vibrance?: number; // -100 to 100 (less saturated colors get more boost)
+  hue?: number; // -180 to 180 (hue shift in degrees)
 }
 
 // Blur properties
