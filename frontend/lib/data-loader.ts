@@ -43,6 +43,19 @@ interface ProjectData {
   duration: number;
 }
 
+// Mapping of clip IDs to video files
+const CLIP_TO_VIDEO_MAP: Record<string, string> = {
+  'clip_0': 'IMG_5258.MOV',
+  'clip_1': 'IMG_5256.MOV',
+  'clip_2': 'IMG_5253.MOV',
+  'clip_3': 'IMG_5252.MOV',
+  'clip_4': 'IMG_5248.MOV',
+  'clip_5': 'IMG_5247.MOV',
+  'clip_6': 'IMG_5245.MOV',
+  'clip_7': 'IMG_5244.MOV',
+  'clip_8': 'IMG_5243.MOV',
+};
+
 /**
  * Main function to load and process project data
  */
@@ -95,11 +108,15 @@ export function loadProjectData(): ProjectData {
     const clipId = `clip-${index}`;
     const segmentId = `segment-${index}`;
 
+    // Get the actual video file for this clip
+    const videoFileName = CLIP_TO_VIDEO_MAP[entry.file] || 'IMG_5243.MOV';
+    const videoPath = `/videos/${videoFileName}`;
+
     // Create timeline clip
     clips.push({
       id: clipId,
       segmentId: segmentId,
-      src: '/videos/IMG_5243.MOV', // Main video file
+      src: videoPath,
       sourceStart: entry.start / 1000,  // Convert ms to seconds
       sourceEnd: entry.end / 1000,      // Convert ms to seconds
       timelineStart: currentTimelinePosition,
@@ -110,7 +127,7 @@ export function loadProjectData(): ProjectData {
     segments.push({
       id: segmentId,
       clipId: clipId,
-      sourceVideo: '/videos/IMG_5243.MOV',
+      sourceVideo: videoPath,
       sourceStart: entry.start / 1000,
       sourceEnd: entry.end / 1000,
       timelineStart: currentTimelinePosition,
@@ -126,6 +143,7 @@ export function loadProjectData(): ProjectData {
     totalClips: clips.length,
     totalSegments: segments.length,
     duration: currentTimelinePosition,
+    videoFiles: [...new Set(clips.map(c => c.src))],
     firstClip: clips[0],
     firstSegment: segments[0]
   });
