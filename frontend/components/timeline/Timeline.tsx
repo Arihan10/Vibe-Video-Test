@@ -10,7 +10,11 @@ import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
 import EffectPropertiesModal from './EffectPropertiesModal';
 
-export default function Timeline() {
+interface TimelineProps {
+  onUploadClick?: () => void;
+}
+
+export default function Timeline({ onUploadClick }: TimelineProps) {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
   const {
     editData,
@@ -346,7 +350,7 @@ export default function Timeline() {
         className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-gray-900'}`}
       />
       <div className="flex flex-col h-full overflow-hidden">
-        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} />
+        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} onUploadClick={onUploadClick} />
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto overflow-x-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900"

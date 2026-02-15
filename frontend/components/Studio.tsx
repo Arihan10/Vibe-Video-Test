@@ -9,10 +9,12 @@ import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
+import ExportDialog from './ExportDialog';
 import type { TranscriptData } from '@/lib/storage/transcripts';
 
 function StudioContent() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false); // Changed to false - using reese_recordings data
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [leftWidth, setLeftWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [rightWidth, setRightWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [isResizingLeft, setIsResizingLeft] = useState(false);
@@ -103,28 +105,6 @@ function StudioContent() {
         {/* Center: Video preview */}
         <div className="flex-1 flex items-center justify-center p-8 min-w-0 relative">
           <VideoPreview />
-
-          {/* Upload Video Button - Floating */}
-          <button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="absolute top-4 right-4 flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-lg transition-all z-10"
-            title="Upload Video"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-              />
-            </svg>
-            Upload
-          </button>
         </div>
 
         {/* Right resize handle */}
@@ -140,7 +120,7 @@ function StudioContent() {
       </div>
 
       {/* Bottom: Timeline */}
-      <Timeline />
+      <Timeline onUploadClick={() => setIsUploadModalOpen(true)} />
 
       {/* Upload Modal */}
       {isUploadModalOpen && (
