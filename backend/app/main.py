@@ -5,6 +5,8 @@ from app.transcription.service import TranscriptionError, transcribe
 from app.transcription.models import TranscriptionResult
 from app.analysis.service import AnalysisError, analyze
 from app.analysis.models import AnalysisResult
+from app.voice_enhancement.service import VoiceEnhancementError, enhance_voice
+from app.voice_enhancement.models import VoiceEnhancementResult
 
 app = FastAPI(title="Vibe-Video API", version="0.1.0")
 
@@ -56,6 +58,28 @@ async def analyze_video(file: UploadFile = File(...)):
             gemini_api_key=settings.gemini_api_key,
         )
     except AnalysisError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    finally:
+        await file.close()
+
+    return result
+
+
+@app.post("/api/enhance-voice", response_model=VoiceEnhancementResult)
+async def enhance_voice_endpoint(file: UploadFile = File(...)):
+    """Enhance voice audio using Adobe's API."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing file")
+    if not settings.adobe_bearer_token:
+        raise HTTPException(status_code=500, detail="ADOBE_BEARER_TOKEN is not set")
+
+    try:
+        result = await enhance_voice(
+            file.file,
+            file.filename,
+            adobe_bearer_token=settings.adobe_bearer_token,
+        )
+    except VoiceEnhancementError as e:
         raise HTTPException(status_code=502, detail=str(e))
     finally:
         await file.close()
