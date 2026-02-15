@@ -68,18 +68,48 @@ interface EditResult {
   };
 }
 
+export interface FileUploadProgress {
+  fileName: string;
+  progress: number;
+  status: 'pending' | 'uploading' | 'processing' | 'complete' | 'error';
+  message: string;
+}
+
 /**
  * Upload videos to backend for editing
  */
 export async function uploadVideosForEditing(
   files: File[],
-  onProgress?: (progress: number, message: string) => void
+  onProgress?: (progress: number, message: string) => void,
+  onFileProgress?: (fileProgress: FileUploadProgress[]) => void
 ): Promise<EditData> {
   if (files.length === 0) {
     throw new Error('No files provided');
   }
 
+  // Initialize file progress tracking
+  const fileProgress: FileUploadProgress[] = files.map(file => ({
+    fileName: file.name,
+    progress: 0,
+    status: 'pending',
+    message: 'Waiting to upload...',
+  }));
+
+  const updateFileProgress = (index: number, updates: Partial<FileUploadProgress>) => {
+    fileProgress[index] = { ...fileProgress[index], ...updates };
+    onFileProgress?.([...fileProgress]);
+  };
+
   onProgress?.(0, 'Preparing upload...');
+
+  // Update all files to uploading status
+  fileProgress.forEach((_, index) => {
+    updateFileProgress(index, {
+      status: 'uploading',
+      progress: 0.1,
+      message: 'Uploading to server...',
+    });
+  });
 
   // Create FormData with all files
   const formData = new FormData();
@@ -87,7 +117,7 @@ export async function uploadVideosForEditing(
     formData.append('files', file);
   });
 
-  onProgress?.(0.1, 'Uploading videos...');
+  onProgress?.(0.1, `Uploading ${files.length} video${files.length > 1 ? 's' : ''}...`);
 
   // Upload to backend
   const response = await fetch(`http://localhost:8000/api/edit`, {
@@ -97,17 +127,50 @@ export async function uploadVideosForEditing(
 
   if (!response.ok) {
     const error = await response.text();
+    // Mark all as error
+    fileProgress.forEach((_, index) => {
+      updateFileProgress(index, {
+        status: 'error',
+        message: 'Upload failed',
+      });
+    });
     throw new Error(`Upload failed: ${error}`);
   }
 
-  onProgress?.(0.5, 'Processing videos...');
+  // Update all files to processing status
+  fileProgress.forEach((_, index) => {
+    updateFileProgress(index, {
+      status: 'processing',
+      progress: 0.5,
+      message: 'Processing on server...',
+    });
+  });
+
+  onProgress?.(0.5, 'Processing videos on server...');
 
   const result: EditResult = await response.json();
+
+  // Update all files to processing complete
+  fileProgress.forEach((_, index) => {
+    updateFileProgress(index, {
+      progress: 0.8,
+      message: 'Converting format...',
+    });
+  });
 
   onProgress?.(0.8, 'Converting to editor format...');
 
   // Convert backend format to frontend EditData
   const editData = convertToEditData(result, files);
+
+  // Mark all as complete
+  fileProgress.forEach((_, index) => {
+    updateFileProgress(index, {
+      status: 'complete',
+      progress: 1.0,
+      message: 'Complete!',
+    });
+  });
 
   onProgress?.(1.0, 'Upload complete!');
 

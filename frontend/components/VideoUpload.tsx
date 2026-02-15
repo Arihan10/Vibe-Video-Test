@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcripts";
 import { AdobeVoiceEnhancer, extractAudioFromVideo, VoiceEnhancementError } from "@/lib/voice-enhancement";
-import { uploadVideosForEditing } from "@/lib/api/upload";
+import { uploadVideosForEditing, type FileUploadProgress } from "@/lib/api/upload";
 import { useEditor } from "@/contexts/EditorContext";
 
 interface UploadedFile {
@@ -18,6 +18,8 @@ interface UploadedFile {
   enhancementStatus?: "idle" | "enhancing" | "enhanced" | "error";
   enhancementProgress?: string;
   enhancedAudioUrl?: string;
+  uploadProgress?: number;
+  uploadMessage?: string;
 }
 
 interface VideoUploadProps {
@@ -504,12 +506,40 @@ export default function VideoUpload({
         throw new Error("No valid files to upload");
       }
 
+      // Reset all files to uploading status
+      setFiles((prev) =>
+        prev.map((f) => ({
+          ...f,
+          status: "uploading",
+          uploadProgress: 0,
+          uploadMessage: "Preparing...",
+        }))
+      );
+
       const editData = await uploadVideosForEditing(
         fileObjects,
         (progress, message) => {
           setUploadProgress(progress);
           setUploadMessage(message);
           console.log(`[Upload] ${(progress * 100).toFixed(0)}%: ${message}`);
+        },
+        (fileProgress: FileUploadProgress[]) => {
+          // Update individual file progress
+          setFiles((prev) => {
+            const updated = [...prev];
+            fileProgress.forEach((fp) => {
+              const index = updated.findIndex((f) => f.file.name === fp.fileName);
+              if (index !== -1) {
+                updated[index] = {
+                  ...updated[index],
+                  uploadProgress: fp.progress,
+                  uploadMessage: fp.message,
+                  status: fp.status === 'complete' ? 'success' : fp.status === 'error' ? 'error' : 'uploading',
+                };
+              }
+            });
+            return updated;
+          });
         }
       );
 
@@ -521,6 +551,16 @@ export default function VideoUpload({
       console.log("[Upload] Upload successful! Editor updated.");
       setUploadMessage("Upload complete! Videos ready to edit.");
 
+      // Mark all files as success
+      setFiles((prev) =>
+        prev.map((f) => ({
+          ...f,
+          status: "success",
+          uploadProgress: 1.0,
+          uploadMessage: "Complete!",
+        }))
+      );
+
       // Close modal after a brief delay
       setTimeout(() => {
         if (onClose) {
@@ -530,6 +570,15 @@ export default function VideoUpload({
     } catch (err) {
       console.error("[Upload] Upload failed:", err);
       setError(err instanceof Error ? err.message : "Upload failed");
+
+      // Mark all files as error
+      setFiles((prev) =>
+        prev.map((f) => ({
+          ...f,
+          status: "error",
+          uploadMessage: "Upload failed",
+        }))
+      );
     } finally {
       setIsUploading(false);
     }
@@ -546,12 +595,12 @@ export default function VideoUpload({
       />
       
       {/* Modal Content */}
-      <div className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="relative bg-[#0f0f0f] border border-gray-700 rounded-lg shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#2a2a2a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-700 bg-[#1a1a1a]">
           <div className="flex items-center gap-4">
-            <h2 className="text-lg font-semibold text-white">Upload Videos</h2>
-            <div className="text-xs text-gray-400">
+            <h2 className="text-lg font-medium text-gray-300">Upload Videos</h2>
+            <div className="text-xs text-gray-500">
               Storage: {formatStorageSize(storageSize)}
             </div>
           </div>
@@ -559,7 +608,7 @@ export default function VideoUpload({
             {files.length > 0 && (
               <button
                 onClick={handleClearAll}
-                className="text-xs text-gray-400 hover:text-red-400 transition-colors px-3 py-1 rounded hover:bg-[#2a2a2a]"
+                className="text-xs text-gray-400 hover:text-red-400 transition-colors px-3 py-1 rounded hover:bg-gray-800/40"
                 title="Clear all videos"
               >
                 Clear All
@@ -568,7 +617,7 @@ export default function VideoUpload({
             {onClose && (
               <button
                 onClick={onClose}
-                className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-[#2a2a2a]"
+                className="text-gray-400 hover:text-gray-300 transition-colors p-1 rounded hover:bg-gray-800/40"
                 aria-label="Close"
               >
                 <svg
@@ -593,8 +642,8 @@ export default function VideoUpload({
           {/* Upload Area */}
           <div
             className={`
-              relative border-2 border-dashed rounded-lg p-12 transition-all
-              ${isDragging ? "border-blue-500 bg-blue-500/10" : "border-[#3a3a3a] bg-[#1f1f1f] hover:border-[#4a4a4a]"}
+              relative border-2 border-dashed rounded p-12 transition-all
+              ${isDragging ? "border-[#3a8ba5] bg-[#3a8ba5]/10" : "border-gray-700 bg-[#1a1a1a] hover:border-gray-600"}
             `}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -602,7 +651,7 @@ export default function VideoUpload({
         onDrop={handleDrop}
       >
         {error && (
-          <div className="absolute top-4 left-4 bg-red-500/90 text-white px-4 py-2 rounded-lg text-sm z-10 backdrop-blur-sm">
+          <div className="absolute top-4 left-4 bg-red-500/90 backdrop-blur-sm text-white px-4 py-2 rounded text-sm z-10 border border-red-400/40">
             {error}
           </div>
         )}
@@ -614,7 +663,7 @@ export default function VideoUpload({
         <div className="flex justify-center gap-4 flex-wrap">
           <button
             onClick={handleUploadClick}
-            className="flex items-center gap-2 px-6 py-3 bg-[#2a2a2a] border border-[#3a3a3a] rounded-lg hover:bg-[#333] hover:border-[#4a4a4a] transition-all text-white font-medium"
+            className="flex items-center gap-2 px-6 py-3 bg-[#3a8ba5]/20 border border-[#3a8ba5]/40 rounded hover:bg-[#3a8ba5]/30 transition-all text-[#3a8ba5] font-medium"
           >
             <svg
               className="w-5 h-5 text-white"
@@ -646,14 +695,14 @@ export default function VideoUpload({
       {/* File Gallery */}
       {files.length > 0 && (
         <div className="mt-8">
-          <h3 className="text-lg font-semibold text-white mb-4">
+          <h3 className="text-sm font-medium text-gray-300 mb-4">
             Uploaded Videos ({files.length}/{maxFiles})
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {files.map((uploadFile) => (
               <div
                 key={uploadFile.id}
-                className="relative group aspect-video rounded-lg overflow-hidden border border-[#3a3a3a] bg-[#1f1f1f] hover:border-[#4a4a4a] transition-colors"
+                className="relative group aspect-video rounded overflow-hidden border border-gray-800 bg-[#1a1a1a] hover:border-gray-700 transition-colors"
               >
                 <img
                   src={uploadFile.preview}
@@ -681,19 +730,31 @@ export default function VideoUpload({
                 
                 {/* Status Overlay */}
                 {uploadFile.status === "uploading" && (
-                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-                    <div className="text-white text-sm">Uploading...</div>
+                  <div className="absolute inset-0 bg-[#0f0f0f]/90 backdrop-blur-sm flex flex-col items-center justify-center p-3 gap-2">
+                    <div className="text-gray-300 text-xs text-center font-medium">
+                      {uploadFile.uploadMessage || "Uploading..."}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="h-full bg-[#3a8ba5] transition-all duration-300"
+                        style={{ width: `${(uploadFile.uploadProgress ?? 0) * 100}%` }}
+                      />
+                    </div>
+                    <div className="text-gray-500 text-[10px] font-mono">
+                      {((uploadFile.uploadProgress ?? 0) * 100).toFixed(0)}%
+                    </div>
                   </div>
                 )}
 
                 {uploadFile.status === "transcribing" && (
-                  <div className="absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center p-2">
-                    <div className="text-white text-sm mb-2 text-center">
+                  <div className="absolute inset-0 bg-[#0f0f0f]/90 backdrop-blur-sm flex flex-col items-center justify-center p-3 gap-2">
+                    <div className="text-gray-300 text-xs text-center font-medium">
                       {uploadFile.transcriptProgress || "Transcribing..."}
                     </div>
                     {/* Progress bar */}
-                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-500 animate-pulse" style={{ width: "100%" }} />
+                    <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#3a8ba5] animate-pulse" style={{ width: "100%" }} />
                     </div>
                   </div>
                 )}
@@ -764,13 +825,13 @@ export default function VideoUpload({
 
                 {/* Enhancement Progress Overlay */}
                 {uploadFile.enhancementStatus === "enhancing" && (
-                  <div className="absolute inset-0 bg-purple-900/75 flex flex-col items-center justify-center p-2 z-20">
-                    <div className="text-white text-sm mb-2 text-center">
+                  <div className="absolute inset-0 bg-purple-900/90 backdrop-blur-sm flex flex-col items-center justify-center p-3 gap-2 z-20">
+                    <div className="text-gray-200 text-xs text-center font-medium">
                       {uploadFile.enhancementProgress || "Enhancing audio..."}
                     </div>
                     {/* Progress bar */}
-                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
-                      <div className="h-full bg-purple-500 animate-pulse" style={{ width: "100%" }} />
+                    <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-400 animate-pulse" style={{ width: "100%" }} />
                     </div>
                   </div>
                 )}
@@ -811,6 +872,54 @@ export default function VideoUpload({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Footer with Upload Button */}
+      {files.length > 0 && (
+        <div className="border-t border-gray-700 px-6 py-4 bg-[#1a1a1a]">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex-1">
+              {isUploading && uploadMessage && (
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <div className="text-sm text-gray-400 mb-1.5">{uploadMessage}</div>
+                    <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="h-full bg-[#3a8ba5] transition-all duration-300"
+                        style={{ width: `${uploadProgress * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="text-xs text-gray-500 font-mono min-w-[3rem] text-right">
+                    {(uploadProgress * 100).toFixed(0)}%
+                  </div>
+                </div>
+              )}
+            </div>
+            <button
+              onClick={handleUploadToBackend}
+              disabled={isUploading || files.length === 0}
+              className="px-6 py-2.5 bg-[#3a8ba5]/20 hover:bg-[#3a8ba5]/30 disabled:bg-gray-800/40 disabled:cursor-not-allowed text-[#3a8ba5] disabled:text-gray-600 border border-[#3a8ba5]/40 disabled:border-gray-700 rounded font-medium transition-colors flex items-center gap-2"
+            >
+              {isUploading ? (
+                <>
+                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  <span>Uploading...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  <span>Upload to Backend</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       )}
