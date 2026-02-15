@@ -172,6 +172,19 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
         // Resizing from left: changes timelineStart and trimStart
         let newTimelineStart = Math.max(0, clip.timelineStart + deltaTime);
 
+        // Collision detection: don't allow overlapping other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+
+          // If resizing left would overlap with this clip, clamp to its end
+          if (newTimelineStart < otherClip.timelineEnd && clip.timelineEnd > otherClip.timelineStart) {
+            // This clip overlaps with otherClip, so clamp newTimelineStart
+            if (newTimelineStart < otherClip.timelineEnd) {
+              newTimelineStart = otherClip.timelineEnd;
+            }
+          }
+        });
+
         // Snap to other clips
         otherClips.forEach(otherClip => {
           if (otherClip.id === clip.id) return;
@@ -200,6 +213,19 @@ export default function TimelineClip({ clip, duration, isActive, onClick, onDrag
       } else {
         // Resizing from right: changes timelineEnd and trimEnd
         let newTimelineEnd = clip.timelineEnd + deltaTime;
+
+        // Collision detection: don't allow overlapping other clips
+        otherClips.forEach(otherClip => {
+          if (otherClip.id === clip.id) return;
+
+          // If resizing right would overlap with this clip, clamp to its start
+          if (newTimelineEnd > otherClip.timelineStart && clip.timelineStart < otherClip.timelineEnd) {
+            // This clip overlaps with otherClip, so clamp newTimelineEnd
+            if (newTimelineEnd > otherClip.timelineStart) {
+              newTimelineEnd = otherClip.timelineStart;
+            }
+          }
+        });
 
         // Snap to other clips
         otherClips.forEach(otherClip => {
