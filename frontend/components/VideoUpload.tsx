@@ -3,6 +3,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcripts";
 import { AdobeVoiceEnhancer, extractAudioFromVideo, VoiceEnhancementError } from "@/lib/voice-enhancement";
+import { uploadVideosForEditing } from "@/lib/api/upload";
+import { useEditor } from "@/contexts/EditorContext";
 
 interface UploadedFile {
   id: string;
@@ -45,6 +47,10 @@ export default function VideoUpload({
   const [storageSize, setStorageSize] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasLoadedRef = useRef(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadMessage, setUploadMessage] = useState('');
+  const { setEditData } = useEditor();
 
   // Load stored videos from localStorage on mount (only once)
   useEffect(() => {
@@ -475,6 +481,57 @@ export default function VideoUpload({
     if (confirm("Clear all stored videos and transcripts?")) {
       transcriptStorage.clear();
       setFiles([]);
+    }
+  };
+
+  const handleUploadToBackend = async () => {
+    if (files.length === 0) {
+      setError("No files to upload");
+      return;
+    }
+
+    setIsUploading(true);
+    setError(null);
+    setUploadProgress(0);
+
+    try {
+      console.log("[Upload] Starting backend upload for", files.length, "files");
+
+      // Get actual File objects from uploaded files
+      const fileObjects = files.map(f => f.file).filter(f => f.size > 0);
+
+      if (fileObjects.length === 0) {
+        throw new Error("No valid files to upload");
+      }
+
+      const editData = await uploadVideosForEditing(
+        fileObjects,
+        (progress, message) => {
+          setUploadProgress(progress);
+          setUploadMessage(message);
+          console.log(`[Upload] ${(progress * 100).toFixed(0)}%: ${message}`);
+        }
+      );
+
+      console.log("[Upload] Backend processing complete, updating editor...");
+
+      // Update the editor context with the new data
+      setEditData(editData);
+
+      console.log("[Upload] Upload successful! Editor updated.");
+      setUploadMessage("Upload complete! Videos ready to edit.");
+
+      // Close modal after a brief delay
+      setTimeout(() => {
+        if (onClose) {
+          onClose();
+        }
+      }, 1500);
+    } catch (err) {
+      console.error("[Upload] Upload failed:", err);
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setIsUploading(false);
     }
   };
 
