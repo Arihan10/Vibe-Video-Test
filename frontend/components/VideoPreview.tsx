@@ -327,9 +327,12 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
       // Verify video is at correct position (within 0.05s tolerance)
       // During playback, skip this for the actively-playing video (it advances
-      // naturally), but still seek any other video (e.g. B-roll on another layer)
+      // naturally), but still seek any other video (e.g. B-roll on another layer).
+      // During export, skip this check entirely — seek() already positioned the
+      // video as accurately as the browser allows. Bailing here would leave stale
+      // content on the canvas, producing duplicate frames in the export.
       const timeDiff = Math.abs(video.currentTime - expectedSourceTime);
-      if (timeDiff > 0.05 && (!isPlaying || video !== activeVideoRef.current)) {
+      if (!exportingRef.current && timeDiff > 0.05 && (!isPlaying || video !== activeVideoRef.current)) {
         video.currentTime = Math.min(expectedSourceTime, videoDuration - 0.01);
         return; // Don't render this frame, wait for seek to complete
       }
@@ -431,7 +434,11 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     const videoDuration = videoDurationsRef.current.get(segment.id) || video.duration;
     const clampedSourceTime = Math.min(sourceTime, Math.max(0, videoDuration - 0.01));
 
-    if (Math.abs(video.currentTime - clampedSourceTime) > 0.1) {
+    // During export, use a tight threshold for frame-accurate seeking.
+    // The default 0.1s threshold skips seeks when frames are <100ms apart
+    // (e.g. 33ms at 30fps), causing duplicate frames and ~10fps output.
+    const seekThreshold = exportingRef.current ? 0.001 : 0.1;
+    if (Math.abs(video.currentTime - clampedSourceTime) > seekThreshold) {
       video.currentTime = clampedSourceTime;
       await new Promise<void>((resolve) => {
         let resolved = false;
