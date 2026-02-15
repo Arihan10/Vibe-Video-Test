@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
@@ -11,9 +11,12 @@ class SubtitleSegment(BaseModel):
     end: int = Field(..., description="End time in milliseconds")
 
 
-class TranscriptionResult(BaseModel):
+class SubtitleResponse(BaseModel):
     transcript_id: str
-    language_code: str | None = None
+    language_code: Optional[str] = None
     text: str
-    segments: list[SubtitleSegment]
+    phrases: list[SubtitleSegment]
+    # Always include word-level timestamps.
     words: list[dict[str, Any]]
+
+

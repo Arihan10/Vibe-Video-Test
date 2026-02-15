@@ -6,8 +6,8 @@ class Settings(BaseSettings):
 
     assemblyai_api_key: str = ""
     gemini_api_key: str = ""
-    twelvelabs_api_key: str = ""
-    twelvelabs_index_id: str = ""
 
 
 settings = Settings()
+
+

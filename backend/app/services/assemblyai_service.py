@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Dict, Optional
 
 import requests
 
@@ -11,7 +11,7 @@ import requests
 class AssemblyAITranscript:
     transcript_id: str
     status: str
-    language_code: str | None
+    language_code: Optional[str]
     text: str
     words: list[dict]
     raw: dict
@@ -28,22 +28,37 @@ class AssemblyAIClient:
         self._base_url = "https://api.assemblyai.com/v2"
 
     @property
-    def _headers(self) -> dict[str, str]:
+    def _headers(self) -> Dict[str, str]:
         return {"authorization": self._api_key}
 
     def upload(self, file_obj: BinaryIO) -> str:
+        """
+        Upload raw bytes to AssemblyAI and return an `upload_url`.
+        """
         url = f"{self._base_url}/upload"
-        resp = requests.post(url, headers=self._headers, data=file_obj, timeout=self._timeout_s)
+        # AssemblyAI expects the raw bytes as the request body.
+        resp = requests.post(
+            url,
+            headers=self._headers,
+            data=file_obj,
+            timeout=self._timeout_s,
+        )
         if not resp.ok:
             raise AssemblyAIError(f"Upload failed ({resp.status_code}): {resp.text}")
-        upload_url = resp.json().get("upload_url")
+        payload = resp.json()
+        upload_url = payload.get("upload_url")
         if not upload_url:
-            raise AssemblyAIError("Upload response missing upload_url")
+            raise AssemblyAIError(f"Upload response missing upload_url: {payload}")
         return str(upload_url)
 
-    def start_transcript(self, *, audio_url: str, config: dict[str, Any] | None = None) -> str:
+    def start_transcript(
+        self,
+        *,
+        audio_url: str,
+        config: Optional[Dict[str, Any]] = None,
+    ) -> str:
         url = f"{self._base_url}/transcript"
-        body: dict[str, Any] = {"audio_url": audio_url}
+        body: Dict[str, Any] = {"audio_url": audio_url}
         if config:
             body.update(config)
         resp = requests.post(
@@ -54,9 +69,10 @@ class AssemblyAIClient:
         )
         if not resp.ok:
             raise AssemblyAIError(f"Transcribe start failed ({resp.status_code}): {resp.text}")
-        transcript_id = resp.json().get("id")
+        payload = resp.json()
+        transcript_id = payload.get("id")
         if not transcript_id:
-            raise AssemblyAIError("Transcribe start response missing id")
+            raise AssemblyAIError(f"Transcribe start response missing id: {payload}")
         return str(transcript_id)
 
     def get_transcript(self, transcript_id: str) -> dict:
@@ -70,7 +86,7 @@ class AssemblyAIClient:
         self,
         *,
         file_obj: BinaryIO,
-        config: dict[str, Any],
+        config: Dict[str, Any],
         poll_interval_s: float = 1.0,
         max_wait_s: float = 600.0,
     ) -> AssemblyAITranscript:
@@ -81,7 +97,6 @@ class AssemblyAIClient:
         while True:
             payload = self.get_transcript(transcript_id)
             status = payload.get("status")
-
             if status == "completed":
                 return AssemblyAITranscript(
                     transcript_id=transcript_id,
@@ -91,11 +106,12 @@ class AssemblyAIClient:
                     words=payload.get("words") or [],
                     raw=payload,
                 )
-
             if status == "error":
-                raise AssemblyAIError(payload.get("error") or "Transcription error")
+                raise AssemblyAIError(payload.get("error") or "AssemblyAI transcription error")
 
             if time.time() - start_time > max_wait_s:
-                raise AssemblyAIError(f"Timed out after {max_wait_s}s")
+                raise AssemblyAIError(f"Timed out waiting for transcription after {max_wait_s}s")
 
             time.sleep(poll_interval_s)
+
+
