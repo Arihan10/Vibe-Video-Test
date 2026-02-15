@@ -251,7 +251,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   }, [getActiveClip, getSegment, renderFrame]);
 
   // Expose RenderSurface interface
-  useImperativeHandle(ref, () => ({
+  const renderSurfaceImpl = {
     canvas: canvasRef.current!,
     width,
     height,
