@@ -17,6 +17,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
   const audioManagerRef = useRef<AudioPlaybackManager | null>(null);
+  const thumbnailGenerationInProgressRef = useRef<Set<string>>(new Set()); // Track which segments are generating thumbnails
 
   const { currentTime, isPlaying, renderSurface, setCurrentTime } = usePlayer();
   const { getActiveClip, getActiveEffects, getSegment, editData, updateSegment } = useEditor();
@@ -39,15 +40,21 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
 
     // Capture thumbnails for the ENTIRE video at regular intervals (1 per second)
     const videoDuration = video.duration;
-    console.log(`Generating ${Math.ceil(videoDuration)} thumbnails for video (${videoDuration.toFixed(2)}s)`);
+    console.log(`🎬 [${segment.id}] Generating ${Math.ceil(videoDuration)} thumbnails (${videoDuration.toFixed(2)}s)`);
 
     for (let time = 0; time < videoDuration; time += thumbnailInterval) {
       try {
         // Seek to the time (add small offset to avoid black frames at 0s)
         const seekTime = time === 0 ? 0.1 : time;
+        const targetTime = Math.min(seekTime, videoDuration - 0.01);
+
+        // Debug first iteration
+        if (time === 0) {
+          console.log(`🎬 [${segment.id}] First thumbnail: seeking from ${video.currentTime.toFixed(2)}s to ${targetTime.toFixed(2)}s`);
+        }
 
         // Set current time and wait for seeked event
-        video.currentTime = Math.min(seekTime, videoDuration - 0.01);
+        video.currentTime = targetTime;
 
         await new Promise<void>((resolve) => {
           let resolved = false;
@@ -71,11 +78,18 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         // Wait for frame to fully decode
         await new Promise(resolve => setTimeout(resolve, 100));
 
-        // Verify we're at the right time
+        // Verify we're at the right time (allow more tolerance: 1.5s for keyframe snapping)
         const actualTime = video.currentTime;
-        if (Math.abs(actualTime - seekTime) > 0.5) {
-          console.warn(`Seek failed: wanted ${seekTime.toFixed(2)}s, got ${actualTime.toFixed(2)}s - video may have ended`);
-          // Stop generating thumbnails if seek is failing (we've reached the end)
+        const timeDiff = Math.abs(actualTime - seekTime);
+
+        if (time === 0) {
+          console.log(`🎬 [${segment.id}] First thumbnail: got ${actualTime.toFixed(2)}s, diff=${timeDiff.toFixed(2)}s`);
+        }
+
+        // More lenient check - allow up to 1.5s difference (for keyframe snapping)
+        // Only break if we're clearly at the wrong time
+        if (timeDiff > 1.5) {
+          console.log(`🎬 [${segment.id}] Seek too far off at ${actualTime.toFixed(2)}s (wanted ${seekTime.toFixed(2)}s), stopping`);
           break;
         }
 
@@ -89,14 +103,16 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
         thumbnails.push(dataUrl);
 
-        if (time % 5 === 0) {
-          console.log(`Generated thumbnail ${thumbnails.length} at ${seekTime.toFixed(2)}s`);
+        // Log progress every 10 thumbnails
+        if (thumbnails.length % 10 === 0 || thumbnails.length === 1) {
+          console.log(`🎬 [${segment.id}] Generated ${thumbnails.length} thumbnails...`);
         }
       } catch (error) {
-        console.error('Failed to generate thumbnail:', error);
+        console.error(`🎬 [${segment.id}] Failed to generate thumbnail:`, error);
       }
     }
 
+    console.log(`✅ [${segment.id}] Thumbnail generation complete: ${thumbnails.length} thumbnails`);
     return thumbnails;
   }, []);
 
@@ -125,6 +141,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         video.load();
       });
       videoPoolRef.current.clear();
+      thumbnailGenerationInProgressRef.current.clear();
     };
   }, []);
 
@@ -173,17 +190,26 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       // Wait for video to be fully buffered before generating thumbnails
       video.oncanplaythrough = async () => {
         const needsThumbnails = !segment.thumbnails || segment.thumbnails.length === 0;
+        const alreadyGenerating = thumbnailGenerationInProgressRef.current.has(segment.id);
 
-        if (needsThumbnails) {
+        // Remove the listener immediately (synchronously) to prevent duplicate calls
+        video.oncanplaythrough = null;
+
+        if (needsThumbnails && !alreadyGenerating) {
+          // Mark as in progress
+          thumbnailGenerationInProgressRef.current.add(segment.id);
+
           console.log(`📹 Video ${segment.id} fully loaded, generating thumbnails...`);
-          const thumbnails = await generateThumbnails(video, segment);
-          if (thumbnails.length > 0) {
-            updateSegment(segment.id, { thumbnails });
+          try {
+            const thumbnails = await generateThumbnails(video, segment);
+            if (thumbnails.length > 0) {
+              updateSegment(segment.id, { thumbnails });
+            }
+          } finally {
+            // Remove from in-progress set when done
+            thumbnailGenerationInProgressRef.current.delete(segment.id);
           }
         }
-
-        // Remove the listener to prevent it from firing multiple times
-        video.oncanplaythrough = null;
       };
 
       video.load();
@@ -201,6 +227,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           video.load();
         }
         videoPool.delete(segmentId);
+        thumbnailGenerationInProgressRef.current.delete(segmentId);
       }
     });
 
@@ -312,7 +339,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
           effectParams.blur = Math.max(effectParams.blur, props.strength ?? 0);
         } else if (effect.type === 'caption') {
           const props = effect.properties as CaptionProperties;
-          const duration = effect.timelineEnd - effect.timelineStart;
+          // const duration = effect.timelineEnd - effect.timelineStart; // Not currently used
           const relativeTime = currentTime - effect.timelineStart;
 
           // Find current word index
