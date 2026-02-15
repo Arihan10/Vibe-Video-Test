@@ -25,6 +25,9 @@ interface Segment {
   timelineEnd: number;   // Position on timeline (seconds)
   text: string;
   words: Word[];
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
+  offsetFromParent?: number; // For b-roll: offset in seconds from parent segment start
+  thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
 interface TimelineClip {
@@ -37,6 +40,7 @@ interface TimelineClip {
   timelineEnd: number;
   layer?: string;       // Optional - "main" or "broll"
   zIndex?: number;      // Optional - rendering priority (higher = on top)
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
 }
 
 interface ProjectData {
@@ -152,7 +156,7 @@ export function loadProjectData(): ProjectData {
       const brollSegmentId = `broll-segment-${brollCounter}`;
       brollCounter++;
 
-      // Create b-roll clip
+      // Create b-roll clip (with parent segment reference)
       clips.push({
         id: brollClipId,
         segmentId: brollSegmentId, // B-roll needs a segment for VideoPreview to render
@@ -162,7 +166,8 @@ export function loadProjectData(): ProjectData {
         timelineStart: overlayTimelineStart,
         timelineEnd: overlayTimelineStart + overlayDuration,
         layer: 'broll',
-        zIndex: 1
+        zIndex: 1,
+        parentSegmentId: segmentIdStr // Track which main segment this b-roll belongs to
       });
 
       // Create segment for b-roll (no transcript words)
@@ -175,7 +180,9 @@ export function loadProjectData(): ProjectData {
         timelineStart: overlayTimelineStart,
         timelineEnd: overlayTimelineStart + overlayDuration,
         text: '', // B-roll has no transcript
-        words: [] // B-roll has no words
+        words: [], // B-roll has no words
+        parentSegmentId: segmentIdStr, // Track which main segment this b-roll belongs to
+        offsetFromParent: overlayOffsetFromSegmentStart / 1000 // Store the offset in seconds
       });
     }
 

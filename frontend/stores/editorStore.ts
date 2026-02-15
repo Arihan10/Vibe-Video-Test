@@ -25,6 +25,9 @@ export interface Segment {
   sourceStart: number; // position in source video file
   sourceEnd: number;   // position in source video file
   clipId: string; // Reference to timeline clip (1:1 relationship)
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
+  offsetFromParent?: number; // For b-roll: offset in seconds from parent segment start
+  thumbnails?: string[]; // Array of thumbnail data URLs
 }
 
 export interface TimelineClip {
@@ -37,6 +40,7 @@ export interface TimelineClip {
   timelineEnd: number;
   layer?: string;       // Optional - "main" or "broll"
   zIndex?: number;      // Optional - rendering priority (higher = on top)
+  parentSegmentId?: string; // For b-roll: which main segment it belongs to
 }
 
 export interface EditorState {
@@ -80,6 +84,9 @@ function initializeFromProjectData(): Pick<EditorState, 'segments' | 'clips' | '
     sourceStart: seg.sourceStart,
     sourceEnd: seg.sourceEnd,
     clipId: seg.clipId,
+    parentSegmentId: seg.parentSegmentId,
+    offsetFromParent: seg.offsetFromParent,
+    thumbnails: seg.thumbnails, // Preserve thumbnails
   }));
 
   const clips: TimelineClip[] = projectData.clips;
@@ -524,19 +531,76 @@ export const useEditorStore = create<EditorState>()(
       // ========================================================================
       reorderSegments: (fromIndex, toIndex) => {
         set((state) => {
-          const newSegments = [...state.segments];
-          const [movedSegment] = newSegments.splice(fromIndex, 1);
-          newSegments.splice(toIndex, 0, movedSegment);
+          // Separate main segments and b-roll segments
+          const mainSegments = state.segments.filter(s => !s.parentSegmentId);
+          const brollSegments = state.segments.filter(s => s.parentSegmentId);
 
-          // Reorder clips to match
-          const newClips = newSegments.map(seg =>
-            state.clips.find(c => c.id === seg.clipId)!
-          ).filter(Boolean);
+          // Reorder only the main segments
+          const reorderedMainSegments = [...mainSegments];
+          const [movedSegment] = reorderedMainSegments.splice(fromIndex, 1);
+          reorderedMainSegments.splice(toIndex, 0, movedSegment);
+
+          // Recalculate timeline positions for main segments
+          let currentTimelinePosition = 0;
+          const recalculatedSegments: Segment[] = [];
+          const recalculatedBrollSegments: Segment[] = [];
+
+          for (const seg of reorderedMainSegments) {
+            const segmentDuration = seg.endTime - seg.startTime;
+
+            // Update main segment with new timeline position
+            const updatedSegment: Segment = {
+              ...seg,
+              startTime: currentTimelinePosition,
+              endTime: currentTimelinePosition + segmentDuration,
+              words: seg.words.map((w: Word) => {
+                const wordDuration = w.end - w.start;
+                const wordOffsetInSegment = w.start - seg.startTime;
+                return {
+                  ...w,
+                  start: currentTimelinePosition + wordOffsetInSegment,
+                  end: currentTimelinePosition + wordOffsetInSegment + wordDuration,
+                };
+              }),
+            };
+
+            recalculatedSegments.push(updatedSegment);
+
+            // Update all b-rolls that belong to this main segment
+            const associatedBrolls = brollSegments.filter(b => b.parentSegmentId === seg.id);
+            for (const broll of associatedBrolls) {
+              const brollDuration = broll.endTime - broll.startTime;
+              const offset = broll.offsetFromParent || 0;
+
+              const updatedBroll: Segment = {
+                ...broll,
+                startTime: currentTimelinePosition + offset,
+                endTime: currentTimelinePosition + offset + brollDuration,
+              };
+
+              recalculatedBrollSegments.push(updatedBroll);
+            }
+
+            currentTimelinePosition += segmentDuration;
+          }
+
+          // Combine main segments and b-rolls
+          const allRecalculatedSegments = [...recalculatedSegments, ...recalculatedBrollSegments];
+
+          // Update clips to match new timeline positions
+          const newClips: TimelineClip[] = allRecalculatedSegments.map((seg: Segment) => {
+            const clip = state.clips.find(c => c.id === seg.clipId);
+            return {
+              ...clip!,
+              timelineStart: seg.startTime,
+              timelineEnd: seg.endTime,
+            };
+          });
 
           return {
-            ...state,
-            segments: newSegments,
+            segments: allRecalculatedSegments,
             clips: newClips,
+            duration: currentTimelinePosition,
           };
         }, false, 'reorderSegments');
       },

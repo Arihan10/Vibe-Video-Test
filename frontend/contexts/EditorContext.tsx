@@ -106,6 +106,7 @@ function convertZustandToEditData(
     sourceStart: seg.sourceStart,
     sourceEnd: seg.sourceEnd,
     type: 'video',
+    thumbnails: seg.thumbnails, // Preserve thumbnails!
   }));
 
   console.log('🔄 EditorContext conversion:', {
