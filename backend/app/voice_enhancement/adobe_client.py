@@ -239,35 +239,52 @@ class AdobeVoiceEnhancementClient:
         """
         Download the enhanced audio file.
 
-        Final step - download the result.
-        The audio_path from Adobe API (e.g., /api/v1/enhance_speech_tracks/{id}/enhanced_audio)
-        will redirect to a pre-signed S3 URL which doesn't need authentication headers.
+        Two-step process:
+        1. GET the enhanced_audio endpoint with Adobe auth → Returns JSON with S3 URL
+        2. GET the S3 URL → Download the actual file
         """
-        # The audio_path is relative, need to construct full URL
+        # Step 1: Get the S3 download URL from Adobe API
         if audio_path.startswith("/"):
             url = f"{self._base_url}{audio_path}"
         else:
             url = audio_path
 
-        logger.info(f"Downloading enhanced audio from: {url[:80]}...")
+        logger.info(f"Getting download URL from: {url[:80]}...")
 
-        # Follow redirects to get the S3 URL
-        # Adobe API redirects to S3, and S3 URLs don't need Adobe auth headers
         resp = requests.get(
             url,
             headers=self._headers(),
             timeout=self._timeout_s,
-            allow_redirects=True,
         )
 
         if not resp.ok:
-            logger.error(f"Audio download failed: {resp.status_code}")
+            logger.error(f"Failed to get download URL: {resp.status_code}")
             raise AdobeVoiceEnhancementError(
-                f"Audio download failed ({resp.status_code}): {resp.text}"
+                f"Failed to get download URL ({resp.status_code}): {resp.text}"
             )
 
-        logger.info(f"Downloaded {len(resp.content) / 1024 / 1024:.2f} MB")
-        return resp.content
+        # Parse the JSON response to get the S3 URL
+        data = resp.json()
+        s3_url = data.get("url")
+
+        if not s3_url:
+            logger.error("Response missing 'url' field")
+            raise AdobeVoiceEnhancementError("Download URL response missing 'url' field")
+
+        logger.info(f"Got S3 URL, downloading file...")
+        logger.debug(f"S3 URL: {s3_url[:80]}...")
+
+        # Step 2: Download from S3 (no auth headers needed, URL is pre-signed)
+        s3_resp = requests.get(s3_url, timeout=self._timeout_s)
+
+        if not s3_resp.ok:
+            logger.error(f"S3 download failed: {s3_resp.status_code}")
+            raise AdobeVoiceEnhancementError(
+                f"S3 download failed ({s3_resp.status_code}): {s3_resp.text[:200]}"
+            )
+
+        logger.info(f"Downloaded {len(s3_resp.content) / 1024 / 1024:.2f} MB")
+        return s3_resp.content
 
     def enhance_blocking(
         self,
