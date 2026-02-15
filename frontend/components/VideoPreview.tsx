@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { useEffect, useLayoutEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import type { RenderSurface } from '@/lib/export';
@@ -16,6 +16,8 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
   const rendererRef = useRef<WebGLVideoRenderer | null>(null);
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastTimeRef = useRef<number>(0);
+  const renderTimeRef = useRef<number>(0);
+  const exportingRef = useRef<boolean>(false);
   const audioManagerRef = useRef<AudioPlaybackManager | null>(null);
   const thumbnailGenerationInProgressRef = useRef<Set<string>>(new Set()); // Track which segments are generating thumbnails
 
@@ -269,12 +271,18 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTime, isPlaying]);
 
+  // Keep render time ref in sync with currentTime for non-export rendering
+  useLayoutEffect(() => {
+    renderTimeRef.current = currentTime;
+  }, [currentTime]);
+
   // Render a single frame with frame-accurate positioning
   const renderFrame = useCallback(async (): Promise<void> => {
     const renderer = rendererRef.current;
     if (!renderer) return;
 
-    const activeClip = getActiveClip(currentTime);
+    const time = renderTimeRef.current;
+    const activeClip = getActiveClip(time);
 
     if (activeClip) {
       const segment = getSegment(activeClip.segmentId);
@@ -291,7 +299,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       const clipTimelineDuration = activeClip.timelineEnd - activeClip.timelineStart;
 
       // Calculate progress through the clip (0 to 1)
-      const clipProgress = (currentTime - activeClip.timelineStart) / clipTimelineDuration;
+      const clipProgress = (time - activeClip.timelineStart) / clipTimelineDuration;
 
       // Map to the trimmed source range
       const trimmedSourceOffset = clipProgress * clipSourceDuration;
@@ -317,7 +325,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       }
 
       // Get active effects and extract visual effect parameters
-      const activeEffects = getActiveEffects(currentTime);
+      const activeEffects = getActiveEffects(time);
       const effectParams = {
         brightness: 0,
         contrast: 0,
@@ -340,7 +348,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
         } else if (effect.type === 'caption') {
           const props = effect.properties as CaptionProperties;
           // const duration = effect.timelineEnd - effect.timelineStart; // Not currently used
-          const relativeTime = currentTime - effect.timelineStart;
+          const relativeTime = time - effect.timelineStart;
 
           // Find current word index
           let currentWordIndex = -1;
@@ -381,10 +389,11 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       renderer.clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTime, isPlaying]);
+  }, [isPlaying]);
 
   // Seek to a specific time
   const seek = useCallback(async (time: number): Promise<void> => {
+    renderTimeRef.current = time;
     const activeClip = getActiveClip(time);
     if (!activeClip) return;
 
@@ -415,11 +424,21 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     if (Math.abs(video.currentTime - clampedSourceTime) > 0.1) {
       video.currentTime = clampedSourceTime;
       await new Promise<void>((resolve) => {
+        let resolved = false;
         const onSeeked = () => {
+          if (resolved) return;
+          resolved = true;
           video.removeEventListener('seeked', onSeeked);
           resolve();
         };
         video.addEventListener('seeked', onSeeked);
+        setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            video.removeEventListener('seeked', onSeeked);
+            resolve();
+          }
+        }, 2000);
       });
     }
 
@@ -439,6 +458,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     height,
     seek,
     renderFrame,
+    setExporting: (exporting: boolean) => { exportingRef.current = exporting; },
   }), [seek, renderFrame]);
 
   // Register with global API
@@ -451,6 +471,7 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
       height,
       seek,
       renderFrame,
+      setExporting: (exporting: boolean) => { exportingRef.current = exporting; },
     };
 
     const surfaceRef = renderSurface;
@@ -594,7 +615,9 @@ const VideoPreview = forwardRef<RenderSurface>((_props, ref) => {
     let frameId: number;
 
     const animate = () => {
-      renderFrame();
+      if (!exportingRef.current) {
+        renderFrame();
+      }
       frameId = requestAnimationFrame(animate);
     };
 

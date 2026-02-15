@@ -3,8 +3,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import ChatMessage from './ChatMessage';
 import type { ChatMessage as ChatMessageType } from '@/lib/types';
-
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
+import { useEditorStore } from '@/stores/editorStore';
+import { reconstructBackendResponse } from '@/lib/timeline-state';
+import type { BackendResponse } from '@/lib/data-loader';
 
 const initialMessages: ChatMessageType[] = [
   {
@@ -20,6 +21,11 @@ export default function AIAssistant() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Get store state and actions
+  const segments = useEditorStore(state => state.segments);
+  const clips = useEditorStore(state => state.clips);
+  const loadFromBackendResponse = useEditorStore(state => state.loadFromBackendResponse);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -43,14 +49,37 @@ export default function AIAssistant() {
     setIsLoading(true);
 
     try {
-      // Call backend AI endpoint
-      const response = await fetch(`${BACKEND_URL}/api/ai`, {
+      // Check if we have timeline data to send
+      if (segments.length === 0 || clips.length === 0) {
+        const errorMessage: ChatMessageType = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: 'No video timeline loaded yet. Please upload and process your videos first before asking me to make edits.',
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, errorMessage]);
+        return;
+      }
+
+      // Reconstruct current timeline state as BackendResponse format
+      const currentTimeline = reconstructBackendResponse(segments, clips);
+      
+      console.log('🤖 Sending AI request with current timeline:', {
+        message: userMessage.content,
+        timelineEntries: currentTimeline.sequencing.timeline.length,
+        segments: segments.length,
+        clips: clips.length,
+      });
+
+      // Call our Next.js API route (which proxies to backend)
+      const response = await fetch('/api/ai', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           message: userMessage.content,
+          currentTimeline,
         }),
       });
 
@@ -58,21 +87,49 @@ export default function AIAssistant() {
 
       // Handle error response
       if (!response.ok) {
+        // Ensure error content is a string
+        let errorContent = 'Sorry, I encountered an error processing your request.';
+        if (data.error) {
+          errorContent = typeof data.error === 'string' 
+            ? data.error 
+            : JSON.stringify(data.error);
+        } else if (data.detail) {
+          errorContent = typeof data.detail === 'string'
+            ? data.detail
+            : JSON.stringify(data.detail);
+        }
+        
         const errorMessage: ChatMessageType = {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
-          content: data.detail || 'Sorry, I encountered an error processing your request.',
+          content: errorContent,
           timestamp: new Date(),
         };
         setMessages(prev => [...prev, errorMessage]);
         return;
       }
 
-      // Add assistant response
+      // If the response includes a new timeline, update the editor
+      if (data.timeline) {
+        console.log('📦 Received new timeline from AI, updating editor...');
+        try {
+          const newTimeline = data.timeline as BackendResponse;
+          loadFromBackendResponse(newTimeline);
+          console.log('✅ Editor updated with new timeline');
+        } catch (err) {
+          console.error('❌ Failed to update editor with new timeline:', err);
+        }
+      }
+
+      // Add assistant response - ensure content is a string
+      const responseContent = typeof data.response === 'string' 
+        ? data.response 
+        : (typeof data.message === 'string' ? data.message : 'Done! I\'ve updated your video.');
+      
       const assistantMessage: ChatMessageType = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: data.response || data.message || 'Done!',
+        content: responseContent,
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, assistantMessage]);
@@ -82,7 +139,7 @@ export default function AIAssistant() {
       const errorMessage: ChatMessageType = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'Claude is out of API credits. Please add credits to continue using the AI assistant.',
+        content: 'Failed to connect to the AI service. Please check your connection and try again.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);

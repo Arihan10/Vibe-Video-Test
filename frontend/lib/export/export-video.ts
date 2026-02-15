@@ -59,6 +59,9 @@ export async function exportVideo(
   // Initialize FFmpeg
   const ffmpeg = await initFFmpeg();
 
+  // Pause the interactive animation loop so it doesn't race with export
+  surface.setExporting?.(true);
+
   // Calculate total frames
   const totalFrames = Math.ceil(duration * fps);
   const frameInterval = 1 / fps;
@@ -130,6 +133,7 @@ export async function exportVideo(
       "-start_number", "1",
       "-i", framePattern,
       "-c:v", "libx264",
+      "-preset", "ultrafast",
       "-pix_fmt", "yuv420p",
       "-crf", "18",
       "-y",
@@ -137,7 +141,10 @@ export async function exportVideo(
     ].join(' '));
 
     // Step 2: Encode MP4 from frames (video only, no audio yet)
-    // Using libx264 codec with yuv420p pixel format and CRF 18 for good quality
+    // Using libx264 with ultrafast preset — the default "medium" preset is
+    // prohibitively slow in WASM. Preset controls speed vs compression-efficiency,
+    // not visual quality (CRF still determines that). The file will be larger
+    // but encoding is dramatically faster.
     try {
       await ffmpeg.exec([
         "-framerate",
@@ -148,6 +155,8 @@ export async function exportVideo(
         framePattern,
         "-c:v",
         "libx264",
+        "-preset",
+        "ultrafast",
         "-pix_fmt",
         "yuv420p",
         "-crf",
@@ -281,6 +290,9 @@ export async function exportVideo(
     const errorMsg = `Export failed: ${String(error)}`;
     console.error('[Export] Throwing error:', errorMsg);
     throw new Error(errorMsg);
+  } finally {
+    // Resume the interactive animation loop
+    surface.setExporting?.(false);
   }
 }
 

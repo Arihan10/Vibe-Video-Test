@@ -35,6 +35,13 @@ export interface RenderSurface {
    * Must be called after seek() to ensure the frame is rendered
    */
   renderFrame(): Promise<void>;
+
+  /**
+   * Signal the render surface that an export is in progress.
+   * When true, the interactive animation loop should be paused
+   * to avoid racing with the export's seek/render calls.
+   */
+  setExporting?(exporting: boolean): void;
 }
 
 

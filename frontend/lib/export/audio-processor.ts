@@ -104,7 +104,25 @@ export async function processAudioTracks(
     return null;
   }
 
-  // For now, we'll create a simple filter complex that:
+  // Fetch audio source files into FFmpeg's virtual filesystem.
+  // FFmpeg WASM can only read from its in-memory FS, not from URLs.
+  const sourceToFsPath = new Map<string, string>();
+  const fetchedFiles: string[] = [];
+
+  for (let i = 0; i < audioSegments.length; i++) {
+    const seg = audioSegments[i];
+    if (sourceToFsPath.has(seg.sourcePath)) continue;
+
+    const fsName = `audio_src_${i}.mp4`;
+    console.log(`[Audio] Fetching source ${i}: ${seg.sourcePath}`);
+    const response = await fetch(seg.sourcePath);
+    const data = new Uint8Array(await response.arrayBuffer());
+    await ffmpeg.writeFile(fsName, data);
+    sourceToFsPath.set(seg.sourcePath, fsName);
+    fetchedFiles.push(fsName);
+  }
+
+  // Build a filter complex that:
   // 1. Extracts and trims each audio segment
   // 2. Applies volume and fade filters
   // 3. Delays to position on timeline
@@ -156,7 +174,7 @@ export async function processAudioTracks(
 
     filter += outputLabel;
     filterParts.push(filter);
-    inputFiles.push(seg.sourcePath);
+    inputFiles.push(sourceToFsPath.get(seg.sourcePath)!);
   }
 
   // Mix all audio segments
@@ -197,6 +215,11 @@ export async function processAudioTracks(
   } catch (error) {
     console.error('[Audio] Audio processing failed:', error);
     throw error;
+  } finally {
+    // Clean up fetched source files from FFmpeg FS
+    for (const file of fetchedFiles) {
+      try { await ffmpeg.deleteFile(file); } catch {}
+    }
   }
 
   return outputAudioFile;

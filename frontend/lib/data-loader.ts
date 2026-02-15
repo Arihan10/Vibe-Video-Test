@@ -33,6 +33,7 @@
 
 import staticBackendResponse from '@/lib/backend_response.json';
 import { getFileUrl, getAllMappedFiles } from '@/lib/file-mapping';
+import { storeOriginalResponse } from '@/lib/timeline-state';
 
 // Backend response structure
 export interface BackendResponse {
@@ -126,6 +127,11 @@ interface ProjectData {
 export function loadProjectData(dynamicResponse?: BackendResponse): ProjectData {
   // Use dynamic response if provided, otherwise fall back to static JSON
   const backendResponse = dynamicResponse || staticBackendResponse;
+  
+  // Store the original response for AI reconstruction
+  if (dynamicResponse) {
+    storeOriginalResponse(dynamicResponse);
+  }
 
   console.log('🚀🚀🚀 DATA LOADER STARTING - Backend Response 🚀🚀🚀');
   console.log('Using:', dynamicResponse ? 'DYNAMIC backend response' : 'STATIC backend_response.json');
