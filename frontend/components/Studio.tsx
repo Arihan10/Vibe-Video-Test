@@ -148,7 +148,7 @@ function StudioContent() {
         />
 
         {/* Right: AI Assistant and Suggestions */}
-        <div style={{ width: `${rightWidth}px` }} className="flex-shrink-0 flex-col h-full gap-4 p-4 bg-[#0a0a0a] flex overflow-hidden">
+        <div style={{ width: `${rightWidth}px` }} className="flex-shrink-0 flex-col h-full gap-4 bg-[#0a0a0a] flex overflow-hidden">
           <AIAssistant />
         </div>
       </div>
