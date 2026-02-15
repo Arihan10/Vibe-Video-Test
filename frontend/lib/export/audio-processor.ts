@@ -33,7 +33,7 @@ export function extractAudioSegments(editData: EditData): AudioSegment[] {
     (layer) => layer.zIndex === 0 || layer.id.includes("main")
   );
 
-  if (!aRollLayer) {
+  if (!aRollLayer || !aRollLayer.clips) {
     return segments;
   }
 

@@ -29,12 +29,14 @@ interface Segment {
 
 interface TimelineClip {
   id: string;
-  segmentId: string;
+  segmentId?: string;   // Optional - b-roll clips don't have segments
   src: string;
   sourceStart: number;  // Position in source video
   sourceEnd: number;
   timelineStart: number; // Position on timeline
   timelineEnd: number;
+  layer?: string;       // Optional - "main" or "broll"
+  zIndex?: number;      // Optional - rendering priority (higher = on top)
 }
 
 interface ProjectData {
@@ -63,6 +65,7 @@ export function loadProjectData(): ProjectData {
   const clips: TimelineClip[] = [];
   const segments: Segment[] = [];
   let currentTimelinePosition = 0;
+  let brollCounter = 0; // Counter for b-roll clip IDs
 
   // Process each timeline entry
   timelineData.timeline.forEach((entry, index) => {
@@ -112,7 +115,7 @@ export function loadProjectData(): ProjectData {
     const videoFileName = CLIP_TO_VIDEO_MAP[entry.file] || 'IMG_5243.MOV';
     const videoPath = `/videos/${videoFileName}`;
 
-    // Create timeline clip
+    // Create timeline clip (main layer)
     clips.push({
       id: clipId,
       segmentId: segmentId,
@@ -120,8 +123,29 @@ export function loadProjectData(): ProjectData {
       sourceStart: entry.start / 1000,  // Convert ms to seconds
       sourceEnd: entry.end / 1000,      // Convert ms to seconds
       timelineStart: currentTimelinePosition,
-      timelineEnd: currentTimelinePosition + duration
+      timelineEnd: currentTimelinePosition + duration,
+      layer: 'main',
+      zIndex: 0
     });
+
+    // Process overlay (b-roll) if it exists
+    if (entry.overlay) {
+      const overlayVideoFile = CLIP_TO_VIDEO_MAP[entry.overlay.file] || 'IMG_5243.MOV';
+      const overlayVideoPath = `/videos/${overlayVideoFile}`;
+      const overlayDuration = (entry.overlay.end - entry.overlay.start) / 1000;
+      const overlayTimelineStart = entry.overlay.at / 1000; // Absolute timeline position
+
+      clips.push({
+        id: `broll-${brollCounter++}`,
+        src: overlayVideoPath,
+        sourceStart: entry.overlay.start / 1000,
+        sourceEnd: entry.overlay.end / 1000,
+        timelineStart: overlayTimelineStart,
+        timelineEnd: overlayTimelineStart + overlayDuration,
+        layer: 'broll',
+        zIndex: 1
+      });
+    }
 
     // Create segment with words
     segments.push({
@@ -139,12 +163,18 @@ export function loadProjectData(): ProjectData {
     currentTimelinePosition += duration;
   });
 
+  const mainClips = clips.filter(c => c.layer === 'main');
+  const brollClips = clips.filter(c => c.layer === 'broll');
+
   console.log('📊 Data Loader Results:', {
     totalClips: clips.length,
+    mainClips: mainClips.length,
+    brollClips: brollClips.length,
     totalSegments: segments.length,
     duration: currentTimelinePosition,
     videoFiles: [...new Set(clips.map(c => c.src))],
     firstClip: clips[0],
+    firstBrollClip: brollClips[0] || null,
     firstSegment: segments[0]
   });
 

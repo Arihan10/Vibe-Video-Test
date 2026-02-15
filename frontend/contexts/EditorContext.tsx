@@ -14,6 +14,7 @@ interface EditorState {
   updateClip: (layerId: string, clipId: string, props: Partial<Clip>) => void;
   renameClip: (layerId: string, oldId: string, newId: string) => void;
   getActiveClip: (time: number) => Clip | null;
+  getActiveClips: (time: number) => Clip[];
   getActiveEffects: (time: number) => Effect[];
   getSegment: (segmentId: string) => Segment | undefined;
   updateSegment: (segmentId: string, props: Partial<Segment>) => void;
@@ -44,15 +45,19 @@ function convertZustandToEditData(
   segments: any[],
   duration: number
 ): EditData {
-  // Create a single video layer with all clips
-  const videoLayer: Layer = {
+  // Separate clips by layer
+  const mainClips = clips.filter(c => c.layer === 'main' || !c.layer);
+  const brollClips = clips.filter(c => c.layer === 'broll');
+
+  // Create main video layer
+  const mainLayer: Layer = {
     id: 'video-main',
     name: 'Video',
     type: 'video',
     zIndex: 0,
     locked: false,
     visible: true,
-    clips: clips.map(clip => ({
+    clips: mainClips.map(clip => ({
       id: clip.id,
       src: clip.src,
       sourceStart: clip.sourceStart,
@@ -62,8 +67,37 @@ function convertZustandToEditData(
       segmentId: clip.segmentId,
       transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
       opacity: 1.0,
+      zIndex: clip.zIndex ?? 0,
+      layer: clip.layer,
     })),
   };
+
+  // Create b-roll layer if there are b-roll clips
+  const layers: Layer[] = [mainLayer];
+  if (brollClips.length > 0) {
+    const brollLayer: Layer = {
+      id: 'video-broll',
+      name: 'B-Roll',
+      type: 'video',
+      zIndex: 1,
+      locked: false,
+      visible: true,
+      clips: brollClips.map(clip => ({
+        id: clip.id,
+        src: clip.src,
+        sourceStart: clip.sourceStart,
+        sourceEnd: clip.sourceEnd,
+        timelineStart: clip.timelineStart,
+        timelineEnd: clip.timelineEnd,
+        segmentId: clip.segmentId,
+        transform: { x: 0, y: 0, scale: 1.0, rotation: 0 },
+        opacity: 1.0,
+        zIndex: clip.zIndex ?? 1,
+        layer: clip.layer,
+      })),
+    };
+    layers.push(brollLayer);
+  }
 
   // Convert Zustand segments to EditorContext segments
   const convertedSegments: Segment[] = segments.map(seg => ({
@@ -79,14 +113,14 @@ function convertZustandToEditData(
     outputSegments: convertedSegments.length,
     firstSegment: convertedSegments[0],
     inputClips: clips.length,
-    outputClips: videoLayer.clips.length
+    mainClips: mainClips.length,
+    brollClips: brollClips.length,
+    outputLayers: layers.length
   });
 
   return {
     duration,
-    size: { w: 1080, h: 1920 },
-    fps: 30,
-    layers: [videoLayer],
+    layers,
     segments: convertedSegments,
   };
 }
@@ -188,6 +222,25 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
       if (activeClip) return activeClip;
     }
     return null;
+  }, [editData]);
+
+  // Get all active clips at a given time, sorted by zIndex (lowest first for rendering order)
+  const getActiveClips = useCallback((time: number): Clip[] => {
+    const activeClips: Clip[] = [];
+
+    editData.layers
+      .filter(l => l.type === 'video' && l.clips)
+      .forEach(layer => {
+        const activeClip = layer.clips?.find(
+          (clip) => time >= clip.timelineStart && time < clip.timelineEnd
+        );
+        if (activeClip) {
+          activeClips.push(activeClip);
+        }
+      });
+
+    // Sort by zIndex (lowest first - render bottom to top)
+    return activeClips.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
   }, [editData]);
 
   const getActiveEffects = useCallback((time: number): Effect[] => {
@@ -524,6 +577,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     updateClip,
     renameClip,
     getActiveClip,
+    getActiveClips,
     getActiveEffects,
     getSegment,
     updateSegment,

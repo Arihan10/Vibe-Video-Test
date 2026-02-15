@@ -29,12 +29,14 @@ export interface Segment {
 
 export interface TimelineClip {
   id: string;
-  segmentId: string; // Reference back to segment (1:1 relationship)
+  segmentId?: string; // Reference back to segment (1:1 relationship) - optional for b-roll
   src: string;
   sourceStart: number;  // Position in source video
   sourceEnd: number;
   timelineStart: number; // Position on timeline
   timelineEnd: number;
+  layer?: string;       // Optional - "main" or "broll"
+  zIndex?: number;      // Optional - rendering priority (higher = on top)
 }
 
 export interface EditorState {
@@ -397,7 +399,7 @@ export const useEditorStore = create<EditorState>()(
             // Target doesn't exist, just return with deletions
             return {
               segments: newSegments,
-              clips: state.clips.filter((c: TimelineClip) => !segmentsToRemove.includes(c.segmentId)),
+              clips: state.clips.filter((c: TimelineClip) => !c.segmentId || !segmentsToRemove.includes(c.segmentId)),
               duration: state.duration,
             };
           }
