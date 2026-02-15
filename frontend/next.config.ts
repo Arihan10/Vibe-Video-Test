@@ -19,6 +19,26 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  // Webpack configuration for FFmpeg.wasm
+  webpack: (config, { isServer }) => {
+    // Don't bundle FFmpeg.wasm on the server
+    if (isServer) {
+      config.externals = config.externals || [];
+      config.externals.push('@ffmpeg/ffmpeg', '@ffmpeg/util');
+    }
+
+    // Ignore node modules that FFmpeg might try to import
+    config.resolve = config.resolve || {};
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      fs: false,
+      path: false,
+      crypto: false,
+    };
+
+    return config;
+  },
 };
 
 export default nextConfig;

@@ -44,6 +44,11 @@ export default function ExportDialog({ isOpen, onClose }: ExportDialogProps) {
 
       console.log(`[Export] Starting export: ${duration}s at ${fps}fps, quality=${quality}`);
 
+      // Check if we're in a browser environment
+      if (typeof window === 'undefined') {
+        throw new Error('Export can only run in the browser');
+      }
+
       const videoBlob = await exportVideo(
         fps,
         duration,
