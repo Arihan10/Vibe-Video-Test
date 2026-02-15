@@ -453,3 +453,86 @@ def edit_with_claude(
         raise
     except Exception as e:
         raise ClaudeEditingError(f"Unexpected error: {e}")
+
+
+def refine_with_claude(
+    api_key: str,
+    editor_input: EditorInput,
+    previous_sequencing: SequencingResult,
+    user_request: str,
+    *,
+    model: str = "claude-opus-4-5",
+    max_tokens: int = 16000,
+) -> SequencingResult:
+    """
+    Continue conversation with Claude to refine editing decisions.
+    
+    Args:
+        api_key: Anthropic API key
+        editor_input: Formatted clip data (converted from metadata)
+        previous_sequencing: Claude's previous editing decisions
+        user_request: User's refinement request
+        model: Claude model to use
+        max_tokens: Maximum response tokens
+    
+    Returns:
+        SequencingResult with updated final_transcript and timeline
+    
+    Raises:
+        ClaudeEditingError: If API call or parsing fails
+    """
+    # Build conversation messages
+    initial_input = json.dumps(editor_input.model_dump(), indent=2)
+    previous_response = json.dumps(previous_sequencing.model_dump(), indent=2)
+    
+    messages = [
+        {"role": "user", "content": initial_input},
+        {"role": "assistant", "content": previous_response},
+        {"role": "user", "content": user_request},
+    ]
+    
+    try:
+        with httpx.Client(timeout=300.0) as client:
+            response = client.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "system": EDITOR_SYSTEM_PROMPT,
+                    "messages": messages,
+                },
+            )
+            
+            if response.status_code != 200:
+                raise ClaudeEditingError(f"Claude API error ({response.status_code}): {response.text}")
+            
+            result = response.json()
+            
+            # Extract text content
+            content = result.get("content", [])
+            if not content:
+                raise ClaudeEditingError("Empty response from Claude")
+            
+            text = ""
+            for block in content:
+                if block.get("type") == "text":
+                    text += block.get("text", "")
+            
+            if not text:
+                raise ClaudeEditingError("No text content in Claude response")
+            
+            # Parse JSON response
+            data = _extract_json(text)
+            return _parse_sequencing_result(data)
+            
+    except httpx.RequestError as e:
+        raise ClaudeEditingError(f"Request failed: {e}")
+    except ClaudeEditingError:
+        raise
+    except Exception as e:
+        raise ClaudeEditingError(f"Unexpected error: {e}")

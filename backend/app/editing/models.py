@@ -76,3 +76,10 @@ class EditResult(BaseModel):
     """Final combined output: sequencing decisions + full analysis metadata."""
     sequencing: SequencingResult = Field(..., description="Claude's editing decisions")
     metadata: dict = Field(..., description="Full SequenceResult from analysis pipeline")
+
+
+class RefineRequest(BaseModel):
+    """Request to refine an existing edit with user feedback."""
+    sequencing: SequencingResult = Field(..., description="Previous sequencing result")
+    metadata: dict = Field(..., description="Full SequenceResult from analysis pipeline")
+    user_request: str = Field(..., description="User's refinement request")

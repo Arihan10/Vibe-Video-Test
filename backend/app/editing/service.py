@@ -17,10 +17,10 @@ from fastapi.concurrency import run_in_threadpool
 from app.sequencing.models import SequenceResult
 from app.sequencing.service import analyze_sequence
 from .converter import convert_sequence_to_editor_input
-from .claude import edit_with_claude, ClaudeEditingError
-from .models import EditResult
+from .claude import edit_with_claude, refine_with_claude, ClaudeEditingError
+from .models import EditResult, RefineRequest, SequencingResult
 
-__all__ = ["edit_sequence", "edit_clips", "EditingError", "EditResult"]
+__all__ = ["edit_sequence", "edit_clips", "refine_edit", "EditingError", "EditResult", "RefineRequest"]
 
 
 class EditingError(RuntimeError):
@@ -108,3 +108,51 @@ async def edit_clips(
         sequence_result,
         anthropic_api_key=anthropic_api_key,
     )
+
+
+async def refine_edit(
+    refine_request: RefineRequest,
+    *,
+    anthropic_api_key: str,
+) -> EditResult:
+    """
+    Refine an existing edit based on user feedback.
+    
+    Continues the conversation with Claude, providing the original clip data,
+    the previous editing decisions, and the user's refinement request.
+    
+    Args:
+        refine_request: Contains sequencing, metadata, and user_request
+        anthropic_api_key: Anthropic API key for Claude
+    
+    Returns:
+        EditResult with updated sequencing and same metadata
+    
+    Raises:
+        EditingError: If refinement fails
+    """
+    # Convert metadata back to SequenceResult for the converter
+    sequence_result = SequenceResult(**refine_request.metadata)
+    
+    # Convert to editor input format
+    editor_input = convert_sequence_to_editor_input(sequence_result)
+    
+    if not editor_input.clips:
+        raise EditingError("No clips in metadata")
+    
+    # Call Claude with conversation history
+    try:
+        new_sequencing = await run_in_threadpool(
+            refine_with_claude,
+            anthropic_api_key,
+            editor_input,
+            refine_request.sequencing,
+            refine_request.user_request,
+        )
+        # Return updated result with same metadata
+        return EditResult(
+            sequencing=new_sequencing,
+            metadata=refine_request.metadata,
+        )
+    except ClaudeEditingError as e:
+        raise EditingError(f"Claude refinement failed: {e}")

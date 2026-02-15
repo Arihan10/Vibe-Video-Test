@@ -7,8 +7,8 @@ from app.analysis.service import AnalysisError, analyze
 from app.analysis.models import AnalysisResult
 from app.sequencing.service import analyze_sequence, SequencingError
 from app.sequencing.models import SequenceResult
-from app.editing.service import edit_clips, EditingError
-from app.editing.models import EditResult
+from app.editing.service import edit_clips, refine_edit, EditingError
+from app.editing.models import EditResult, RefineRequest
 
 app = FastAPI(title="Vibe-Video API", version="0.1.0")
 
@@ -147,5 +147,31 @@ async def edit_video(
     finally:
         for f in files:
             await f.close()
+
+    return result
+
+
+@app.post("/api/ai", response_model=EditResult)
+async def refine_video_edit(request: RefineRequest):
+    """
+    Refine an existing edit with user feedback.
+    
+    Continues the conversation with Claude, providing:
+    - The original clip data (from metadata)
+    - The previous editing decisions (sequencing)
+    - The user's refinement request
+    
+    Returns updated sequencing with the same metadata.
+    """
+    if not settings.anthropic_api_key:
+        raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY is not set")
+
+    try:
+        result = await refine_edit(
+            request,
+            anthropic_api_key=settings.anthropic_api_key,
+        )
+    except EditingError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
     return result
