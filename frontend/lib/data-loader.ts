@@ -1,8 +1,8 @@
 /**
  * Data Loader
  *
- * Processes reese_recordings.json + timeline.json to generate unified state
- * for the video editor (clips and segments with words).
+ * Processes timeline.json (new format) + reese_recordings.json (word timestamps)
+ * to generate unified state for the video editor.
  */
 
 import reeseRecordings from '@/lib/reese_recordings.json';
@@ -67,15 +67,20 @@ export function loadProjectData(): ProjectData {
   let currentTimelinePosition = 0;
   let brollCounter = 0; // Counter for b-roll clip IDs
 
-  // Process each timeline entry
-  timelineData.timeline.forEach((entry, index) => {
-    // Find clip data in reese_recordings
+  // Process each timeline entry from timeline.json
+  timelineData.timeline.forEach((entry: any, index: number) => {
+    const segmentId = entry.segment; // e.g., "clip_6"
+    const text = entry.text;
+    const startTime = entry.in.time; // milliseconds
+    const endTime = entry.out.time; // milliseconds
+
+    // Find the corresponding clip data in reese_recordings.json
     const clipData = reeseRecordings.results.find(
-      (r: any) => r.clip_id === entry.file
+      (r: any) => r.clip_id === segmentId
     );
 
     if (!clipData || !clipData.result) {
-      console.warn(`Clip data not found for ${entry.file}`);
+      console.warn(`Clip data not found for ${segmentId}`);
       return;
     }
 
@@ -83,45 +88,45 @@ export function loadProjectData(): ProjectData {
 
     // Skip clips with no transcription
     if (!transcription || !transcription.words || transcription.words.length === 0) {
-      console.warn(`No transcription for ${entry.file}`);
+      console.warn(`No transcription for ${segmentId}`);
       return;
     }
 
     // Extract words in the specified time range
     const wordsInRange = transcription.words.filter(
-      (w: any) => w.start >= entry.start && w.end <= entry.end
+      (w: any) => w.start >= startTime && w.end <= endTime
     );
 
     if (wordsInRange.length === 0) {
-      console.warn(`No words in range for ${entry.file} [${entry.start}-${entry.end}]`);
+      console.warn(`No words in range for ${segmentId} [${startTime}-${endTime}]`);
       return;
     }
 
-    // Calculate duration of this clip
-    const duration = (entry.end - entry.start) / 1000; // Convert ms to seconds
+    // Calculate duration of this segment
+    const duration = (endTime - startTime) / 1000; // Convert ms to seconds
 
     // Convert words to timeline position (ms → seconds, adjust to timeline)
     const words: Word[] = wordsInRange.map((w: any) => ({
       text: w.text,
-      start: ((w.start - entry.start) / 1000) + currentTimelinePosition,
-      end: ((w.end - entry.start) / 1000) + currentTimelinePosition,
+      start: ((w.start - startTime) / 1000) + currentTimelinePosition,
+      end: ((w.end - startTime) / 1000) + currentTimelinePosition,
       speaker: w.speaker || 'A'
     }));
 
     const clipId = `clip-${index}`;
-    const segmentId = `segment-${index}`;
+    const segmentIdStr = `segment-${index}`;
 
     // Get the actual video file for this clip
-    const videoFileName = CLIP_TO_VIDEO_MAP[entry.file] || 'IMG_5243.MOV';
+    const videoFileName = CLIP_TO_VIDEO_MAP[segmentId] || 'IMG_5243.MOV';
     const videoPath = `/videos/${videoFileName}`;
 
     // Create timeline clip (main layer)
     clips.push({
       id: clipId,
-      segmentId: segmentId,
+      segmentId: segmentIdStr,
       src: videoPath,
-      sourceStart: entry.start / 1000,  // Convert ms to seconds
-      sourceEnd: entry.end / 1000,      // Convert ms to seconds
+      sourceStart: startTime / 1000,  // Convert ms to seconds
+      sourceEnd: endTime / 1000,      // Convert ms to seconds
       timelineStart: currentTimelinePosition,
       timelineEnd: currentTimelinePosition + duration,
       layer: 'main',
@@ -130,11 +135,18 @@ export function loadProjectData(): ProjectData {
 
     // Process overlay (b-roll) if it exists
     if (entry.overlay) {
-      const overlayVideoFile = CLIP_TO_VIDEO_MAP[entry.overlay.file] || 'IMG_5243.MOV';
+      const overlaySegmentId = entry.overlay.segment;
+      const overlayVideoFile = CLIP_TO_VIDEO_MAP[overlaySegmentId] || 'IMG_5243.MOV';
       const overlayVideoPath = `/videos/${overlayVideoFile}`;
-      const overlayDuration = (entry.overlay.end - entry.overlay.start) / 1000;
-      // Fix: overlay.at is relative to parent clip's timeline start, not absolute
-      const overlayTimelineStart = currentTimelinePosition + (entry.overlay.at / 1000);
+      const overlayStartTime = entry.overlay.in; // milliseconds
+      const overlayEndTime = entry.overlay.out; // milliseconds
+      const overlayDuration = (overlayEndTime - overlayStartTime) / 1000;
+
+      // overlay.at.time is the absolute time in the source video where the overlay should appear
+      // We need to convert this to a timeline position relative to the current segment
+      const overlayAtTime = entry.overlay.at.time; // milliseconds in source video
+      const overlayOffsetFromSegmentStart = overlayAtTime - startTime;
+      const overlayTimelineStart = currentTimelinePosition + (overlayOffsetFromSegmentStart / 1000);
 
       const brollClipId = `broll-${brollCounter}`;
       const brollSegmentId = `broll-segment-${brollCounter}`;
@@ -145,8 +157,8 @@ export function loadProjectData(): ProjectData {
         id: brollClipId,
         segmentId: brollSegmentId, // B-roll needs a segment for VideoPreview to render
         src: overlayVideoPath,
-        sourceStart: entry.overlay.start / 1000,
-        sourceEnd: entry.overlay.end / 1000,
+        sourceStart: overlayStartTime / 1000,
+        sourceEnd: overlayEndTime / 1000,
         timelineStart: overlayTimelineStart,
         timelineEnd: overlayTimelineStart + overlayDuration,
         layer: 'broll',
@@ -158,8 +170,8 @@ export function loadProjectData(): ProjectData {
         id: brollSegmentId,
         clipId: brollClipId,
         sourceVideo: overlayVideoPath,
-        sourceStart: entry.overlay.start / 1000,
-        sourceEnd: entry.overlay.end / 1000,
+        sourceStart: overlayStartTime / 1000,
+        sourceEnd: overlayEndTime / 1000,
         timelineStart: overlayTimelineStart,
         timelineEnd: overlayTimelineStart + overlayDuration,
         text: '', // B-roll has no transcript
@@ -169,14 +181,14 @@ export function loadProjectData(): ProjectData {
 
     // Create segment with words
     segments.push({
-      id: segmentId,
+      id: segmentIdStr,
       clipId: clipId,
       sourceVideo: videoPath,
-      sourceStart: entry.start / 1000,
-      sourceEnd: entry.end / 1000,
+      sourceStart: startTime / 1000,
+      sourceEnd: endTime / 1000,
       timelineStart: currentTimelinePosition,
       timelineEnd: currentTimelinePosition + duration,
-      text: words.map(w => w.text).join(' '),
+      text: text,
       words
     });
 
