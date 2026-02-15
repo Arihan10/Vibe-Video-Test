@@ -1,5 +1,7 @@
 """
-Analysis service - combines video summary analysis with transcription in parallel.
+Analysis service - public interface for the video analysis pipeline.
+
+Runs video summarization (Gemini) and transcription (AssemblyAI) in parallel.
 
 Usage:
     from app.analysis.service import analyze
@@ -8,23 +10,22 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import io
+import tempfile
+from pathlib import Path
 from typing import BinaryIO
 
 from fastapi.concurrency import run_in_threadpool
 
 from app.transcription.service import TranscriptionError, transcribe
 from app.transcription.models import TranscriptionResult
-
-from .gemini_vision import GeminiVisionError, analyze_video
-from .models import AnalysisResult, VideoSummary
-
+from .gemini import GeminiSummarizationError, summarize_video
+from .models import AnalysisResult
 
 __all__ = ["analyze", "AnalysisError", "AnalysisResult"]
 
 
 class AnalysisError(RuntimeError):
-    """Raised when analysis fails."""
+    """Raised when video analysis fails."""
     pass
 
 
@@ -36,62 +37,76 @@ async def analyze(
     gemini_api_key: str,
 ) -> AnalysisResult:
     """
-    Analyze a video clip by running transcription and video summary in parallel.
-    
+    Full video analysis pipeline: parallel summarization + transcription.
+
     Args:
         file_obj: File-like object containing video
         filename: Original filename
-        assemblyai_api_key: AssemblyAI API key for transcription
-        gemini_api_key: Google Gemini API key for both transcription segmentation and video analysis
-    
+        assemblyai_api_key: AssemblyAI API key
+        gemini_api_key: Google Gemini API key
+
     Returns:
-        AnalysisResult with both video summary and transcription
-    
+        AnalysisResult with summary and transcription
+
     Raises:
         AnalysisError: If any step fails
     """
-    # Read file contents once and create separate streams for parallel processing
+    # Save to temp file so both tasks can read independently
+    suffix = Path(filename).suffix.lower()
     file_obj.seek(0)
-    file_bytes = file_obj.read()
-    
-    # Create separate file-like objects for each parallel task
-    transcription_stream = io.BytesIO(file_bytes)
-    vision_stream = io.BytesIO(file_bytes)
-    
-    async def run_transcription() -> TranscriptionResult:
-        try:
-            return await transcribe(
-                transcription_stream,
-                filename,
-                assemblyai_api_key=assemblyai_api_key,
-                gemini_api_key=gemini_api_key,
-            )
-        except TranscriptionError as e:
-            raise AnalysisError(f"Transcription failed: {e}")
-    
-    async def run_vision_analysis() -> VideoSummary:
-        try:
-            return await run_in_threadpool(
-                analyze_video,
-                gemini_api_key,
-                vision_stream,
-                filename,
-            )
-        except GeminiVisionError as e:
-            raise AnalysisError(f"Video analysis failed: {e}")
-    
-    # Run both tasks in parallel
+    content = file_obj.read()
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+
     try:
-        transcription_result, summary_result = await asyncio.gather(
-            run_transcription(),
-            run_vision_analysis(),
+        # Run summarization and transcription in parallel
+        summary_task = _run_summarization(tmp_path, filename, gemini_api_key)
+        transcription_task = _run_transcription(tmp_path, filename, assemblyai_api_key, gemini_api_key)
+
+        summary, transcription = await asyncio.gather(
+            summary_task,
+            transcription_task,
+            return_exceptions=True,
         )
-    except AnalysisError:
-        raise
-    except Exception as e:
-        raise AnalysisError(f"Analysis failed: {e}")
-    
-    return AnalysisResult(
-        summary=summary_result,
-        transcription=transcription_result,
-    )
+
+        # Handle exceptions
+        if isinstance(summary, Exception):
+            raise AnalysisError(f"Summarization failed: {summary}")
+        if isinstance(transcription, Exception):
+            raise AnalysisError(f"Transcription failed: {transcription}")
+
+        return AnalysisResult(summary=summary, transcription=transcription)
+
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+async def _run_summarization(
+    file_path: Path,
+    filename: str,
+    gemini_api_key: str,
+) -> str:
+    """Run video summarization in a thread pool."""
+    def _summarize():
+        with open(file_path, "rb") as f:
+            return summarize_video(gemini_api_key, f, filename)
+
+    return await run_in_threadpool(_summarize)
+
+
+async def _run_transcription(
+    file_path: Path,
+    filename: str,
+    assemblyai_api_key: str,
+    gemini_api_key: str,
+) -> TranscriptionResult:
+    """Run transcription pipeline."""
+    with open(file_path, "rb") as f:
+        return await transcribe(
+            f,
+            filename,
+            assemblyai_api_key=assemblyai_api_key,
+            gemini_api_key=gemini_api_key,
+        )

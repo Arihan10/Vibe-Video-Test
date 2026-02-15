@@ -40,9 +40,7 @@ async def subtitle(file: UploadFile = File(...)):
 
 @app.post("/api/analyze", response_model=AnalysisResult)
 async def analyze_video(file: UploadFile = File(...)):
-    """
-    Analyze a video clip: generates both a summary analysis and transcription in parallel.
-    """
+    """Analyze a video: generate summary and transcription in parallel."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing file")
     if not settings.assemblyai_api_key:
