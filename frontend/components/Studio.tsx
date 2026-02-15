@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
-import { EditorProvider } from '@/contexts/EditorContext';
+import { EditorProvider, useEditor } from '@/contexts/EditorContext';
 import { usePlayer } from '@/contexts/PlayerContext';
 import SegmentDisplay from './SegmentDisplay';
 import VideoPreview from './VideoPreview';
@@ -19,8 +19,17 @@ function StudioContent() {
   const [rightWidth, setRightWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [isResizingLeft, setIsResizingLeft] = useState(false);
   const [isResizingRight, setIsResizingRight] = useState(false);
-  // const { editData, setEditData, setTranscript } = useEditor(); // TODO: Remove EditorContext later
-  const { setDuration } = usePlayer();
+  const { editData } = useEditor();
+  const { setDuration, setCurrentTime } = usePlayer();
+
+  // Sync duration from editor to player and move playhead to end of last clip
+  useEffect(() => {
+    if (editData.duration > 0) {
+      setDuration(editData.duration);
+      // Set currentTime to the end of the timeline
+      setCurrentTime(editData.duration);
+    }
+  }, [editData.duration, setDuration, setCurrentTime]);
 
   const handleLeftResize = (e: React.MouseEvent) => {
     e.preventDefault();

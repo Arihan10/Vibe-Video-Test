@@ -73,6 +73,8 @@ export async function exportVideo(
   let audioFile: string | null = null;
 
   try {
+    console.log('[Export] Step 1: Capturing frames', { totalFrames, duration, fps });
+
     // Step 1: Capture all frames
 
     for (let frameIndex = 0; frameIndex < totalFrames; frameIndex++) {
@@ -99,9 +101,21 @@ export async function exportVideo(
       await ffmpeg.writeFile(frameFileName, frameData);
       frameFiles.push(frameFileName);
 
+      // Log first few frames
+      if (frameIndex < 3) {
+        console.log(`[Export] Wrote frame ${frameFileName}, size: ${frameData.length} bytes`);
+      }
+
       // Update progress (0-1 range, frames take 80% of progress)
       const progress = ((frameIndex + 1) / totalFrames) * 0.8;
       onProgress?.(progress);
+    }
+
+    console.log(`[Export] Step 1 complete: ${frameFiles.length} frames captured`);
+
+    // Verify frames were written successfully
+    if (frameFiles.length === 0) {
+      throw new Error('No frames were captured');
     }
 
     // Check for abort before encoding
@@ -109,24 +123,43 @@ export async function exportVideo(
       throw new Error("Export was aborted");
     }
 
+    console.log('[Export] Step 2: Encoding video from frames');
+    console.log('[Export] Frame files:', frameFiles.slice(0, 5).join(', '), '...');
+    console.log('[Export] FFmpeg command:', [
+      "-framerate", fps.toString(),
+      "-start_number", "1",
+      "-i", framePattern,
+      "-c:v", "libx264",
+      "-pix_fmt", "yuv420p",
+      "-crf", "18",
+      "-y",
+      videoOnlyFile,
+    ].join(' '));
+
     // Step 2: Encode MP4 from frames (video only, no audio yet)
     // Using libx264 codec with yuv420p pixel format and CRF 18 for good quality
-    await ffmpeg.exec([
-      "-framerate",
-      fps.toString(),
-      "-start_number",
-      "1", // Frames start at 1, not 0
-      "-i",
-      framePattern,
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      "-crf",
-      "18",
-      "-y", // Overwrite output file if it exists
-      videoOnlyFile,
-    ]);
+    try {
+      await ffmpeg.exec([
+        "-framerate",
+        fps.toString(),
+        "-start_number",
+        "1", // Frames start at 1, not 0
+        "-i",
+        framePattern,
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "18",
+        "-y", // Overwrite output file if it exists
+        videoOnlyFile,
+      ]);
+      console.log('[Export] Step 2 complete: video encoded');
+    } catch (error) {
+      console.error('[Export] FFmpeg encoding failed:', error);
+      throw error;
+    }
 
     onProgress?.(0.85);
 
@@ -165,8 +198,18 @@ export async function exportVideo(
       throw new Error("Export was aborted");
     }
 
+    console.log('[Export] Step 4: Reading output file:', finalOutputFile);
+
     // Step 4: Read the output file
-    const outputData = await ffmpeg.readFile(finalOutputFile);
+    let outputData;
+    try {
+      outputData = await ffmpeg.readFile(finalOutputFile);
+      console.log('[Export] Step 4 complete: output file read, size:',
+        outputData instanceof Uint8Array ? outputData.length : 'unknown');
+    } catch (error) {
+      console.error('[Export] Failed to read output file:', finalOutputFile, error);
+      throw new Error(`Failed to read output file '${finalOutputFile}': ${error}`);
+    }
 
     // Step 5: Cleanup - remove all temporary files from FFmpeg FS
     const filesToCleanup = [
@@ -188,23 +231,30 @@ export async function exportVideo(
       : new TextEncoder().encode(outputData);
     return new Blob([data], { type: "video/mp4" });
   } catch (error) {
+    console.error('[Export] Error during export:', error);
+    console.error('[Export] Error stack:', error instanceof Error ? error.stack : 'no stack');
+
     // Cleanup on error
     try {
       const allFiles = [...frameFiles, videoOnlyFile, outputFileName];
       if (audioFile) {
         allFiles.push(audioFile);
       }
+      console.log('[Export] Cleaning up', allFiles.length, 'files after error');
       await cleanupFiles(ffmpeg, allFiles);
     } catch (cleanupError) {
       // Ignore cleanup errors, but log them
-      console.warn("Failed to cleanup files after error:", cleanupError);
+      console.warn("[Export] Failed to cleanup files after error:", cleanupError);
     }
 
     // Re-throw with context if it's not already an Error
     if (error instanceof Error) {
+      console.error('[Export] Throwing error:', error.message);
       throw error;
     }
-    throw new Error(`Export failed: ${String(error)}`);
+    const errorMsg = `Export failed: ${String(error)}`;
+    console.error('[Export] Throwing error:', errorMsg);
+    throw new Error(errorMsg);
   }
 }
 
