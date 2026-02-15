@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     twelvelabs_api_key: str = ""
     twelvelabs_index_id: str = ""
-    adobe_bearer_token: str = ""
 
 
 settings = Settings()
