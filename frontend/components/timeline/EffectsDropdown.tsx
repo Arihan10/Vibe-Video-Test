@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useEditor } from '@/contexts/EditorContext';
+import { usePlayer } from '@/contexts/PlayerContext';
 import { getAllEffects } from '@/lib/effects-registry';
 import type { Effect, EffectType } from '@/lib/types';
 
@@ -9,7 +10,8 @@ export default function EffectsDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { editData, addEffect } = useEditor();
+  const { editData, addEffect, selectedClipId, selectedLayerId } = useEditor();
+  const { currentTime } = usePlayer();
 
   const allEffects = getAllEffects();
   const filteredEffects = allEffects.filter(effect =>
@@ -47,11 +49,21 @@ export default function EffectsDropdown() {
     const targetLayerId = layerId || effectsLayers[0]?.id;
     if (!targetLayerId) return;
 
+    // Get start time from selected clip or current playhead time
+    let startTime = currentTime;
+    if (selectedClipId && selectedLayerId) {
+      const selectedLayer = editData.layers.find(l => l.id === selectedLayerId);
+      const selectedClip = selectedLayer?.clips?.find(c => c.id === selectedClipId);
+      if (selectedClip) {
+        startTime = selectedClip.timelineStart;
+      }
+    }
+
     const newEffect: Effect = {
       id: `${effectType}_${Date.now()}`,
       type: effectType,
-      timelineStart: 0,
-      timelineEnd: 5, // Default 5 seconds
+      timelineStart: startTime,
+      timelineEnd: startTime + 5, // Default 5 seconds
       properties: { ...effectDef.defaultProperties },
     };
 
