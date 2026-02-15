@@ -125,10 +125,31 @@ export class AudioPlaybackManager {
     const trimmedDuration = trimEnd - trimStart;
     const sourceTime = segment.sourceStart + trimStart + (clipProgress * trimmedDuration);
 
+    // Debug logging
+    if (Math.random() < 0.05) { // Log 5% of the time to avoid spam
+      console.log('🔊 Audio Playback Debug:', {
+        segmentId: segment.id,
+        segmentSourceStart: segment.sourceStart,
+        segmentSourceEnd: segment.sourceEnd,
+        timelineTime: currentTime.toFixed(2),
+        clipProgress: clipProgress.toFixed(2),
+        calculatedSourceTime: sourceTime.toFixed(2),
+        audioCurrentTime: audio.currentTime.toFixed(2),
+        audioDuration: audio.duration.toFixed(2),
+      });
+    }
+
     // Handle clip switching
     if (this.activeAudioId !== segment.id) {
       this.stopAll();
       this.activeAudioId = segment.id;
+
+      console.log('🔊 Switching audio to segment:', {
+        segmentId: segment.id,
+        sourceStart: segment.sourceStart,
+        sourceEnd: segment.sourceEnd,
+        seekingTo: sourceTime.toFixed(2),
+      });
 
       // Seek to correct position
       if (Math.abs(audio.currentTime - sourceTime) > 0.1) {

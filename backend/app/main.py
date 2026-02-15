@@ -1,4 +1,5 @@
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.transcription.service import TranscriptionError, transcribe
@@ -11,6 +12,15 @@ from app.editing.service import edit_clips, refine_edit, EditingError
 from app.editing.models import EditResult, RefineRequest
 
 app = FastAPI(title="Vibe-Video API", version="0.1.0")
+
+# Configure CORS to allow frontend to access backend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],  # Next.js dev server
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")

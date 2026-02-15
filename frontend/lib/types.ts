@@ -6,7 +6,15 @@ export interface Transform {
   rotation: number;
 }
 
-// Segment: A reusable piece of source video
+// Word in transcript
+export interface Word {
+  text: string;
+  start: number; // seconds (timeline position)
+  end: number;   // seconds (timeline position)
+  speaker?: string;
+}
+
+// Segment: A reusable piece of source video with transcript
 export interface Segment {
   id: string;
   src: string;
@@ -14,6 +22,12 @@ export interface Segment {
   sourceEnd: number;
   duration?: number; // Actual duration of the source video (for validation)
   thumbnails?: string[]; // Array of thumbnail data URLs
+  clipId?: string; // Associated clip ID
+  sourceVideo?: string; // Path to source video file
+  timelineStart?: number; // Position on timeline (seconds)
+  timelineEnd?: number; // Position on timeline (seconds)
+  text?: string; // Transcript text for this segment
+  words?: Word[]; // Word-level timestamps
 }
 
 // Audio properties for clips
@@ -56,6 +70,7 @@ export interface Layer {
   effects?: Effect[];
   locked?: boolean;
   visible?: boolean;
+  captionsOnly?: boolean; // If true, only caption effects can be added to this layer
 }
 
 // Complete edit data structure
@@ -157,6 +172,12 @@ export interface ColorGradeProperties extends EffectProperties {
   brightness: number; // -100 to 100
   contrast: number; // -100 to 100
   saturation: number; // -100 to 100
+  temperature?: number; // -100 to 100 (cool to warm)
+  tint?: number; // -100 to 100 (green to magenta)
+  highlights?: number; // -100 to 100 (darken to brighten highlights)
+  shadows?: number; // -100 to 100 (darken to brighten shadows)
+  vibrance?: number; // -100 to 100 (less saturated colors get more boost)
+  hue?: number; // -180 to 180 (hue shift in degrees)
 }
 
 // Blur properties

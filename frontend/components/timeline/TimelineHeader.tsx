@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useEditor } from '@/contexts/EditorContext';
 import EffectsDropdown from './EffectsDropdown';
@@ -16,31 +16,42 @@ interface TimelineHeaderProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   zoom: number;
+  onUploadClick?: () => void;
+  onExportClick?: () => void;
 }
 
-export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHeaderProps) {
+export default function TimelineHeader({ onZoomIn, onZoomOut, zoom, onUploadClick, onExportClick }: TimelineHeaderProps) {
   const { isPlaying, currentTime, duration, play, pause, seek } = usePlayer();
-  const { addLayer, autoGenerateCaptions, editData } = useEditor();
+  const { addLayer, autoGenerateCaptions, selectLayer, editData } = useEditor();
+
+  const waitingForEffectsLayerRef = useRef(false);
 
   const handlePrevious = () => seek(Math.max(0, currentTime - 5));
   const handleNext = () => seek(Math.min(duration, currentTime + 5));
 
-  const handleAutoGenerateCaptions = () => {
-    // Find the first effects layer or create one
-    const effectsLayer = editData.layers.find(l => l.type === 'effects');
-    if (effectsLayer) {
-      autoGenerateCaptions(effectsLayer.id);
-    } else {
-      // Create a new effects layer first
-      addLayer('effects');
-      // Wait a tick for state to update, then add captions
-      setTimeout(() => {
-        const newEffectsLayer = editData.layers.find(l => l.type === 'effects');
-        if (newEffectsLayer) {
-          autoGenerateCaptions(newEffectsLayer.id);
-        }
-      }, 100);
+  // Watch for captions-only layer creation and auto-generate captions when it appears
+  useEffect(() => {
+    if (waitingForEffectsLayerRef.current) {
+      // Find the most recently created captions-only layer (empty one)
+      const captionsLayers = editData.layers.filter(l => l.type === 'effects' && l.captionsOnly);
+      // Find the one with no effects (the newly created one)
+      const emptyCaptionsLayer = captionsLayers.find(l => !l.effects || l.effects.length === 0);
+
+      if (emptyCaptionsLayer) {
+        console.log('✅ Captions-only layer created, generating captions...', emptyCaptionsLayer.id);
+        waitingForEffectsLayerRef.current = false;
+        autoGenerateCaptions(emptyCaptionsLayer.id);
+        // Select the new captions layer
+        selectLayer(emptyCaptionsLayer.id);
+      }
     }
+  }, [editData.layers, autoGenerateCaptions, selectLayer]);
+
+  const handleAutoGenerateCaptions = () => {
+    // Always create a new captions-only effects layer
+    console.log('📝 Creating new captions-only layer...');
+    waitingForEffectsLayerRef.current = true;
+    addLayer('effects', { captionsOnly: true });
   };
 
   return (
@@ -111,6 +122,32 @@ export default function TimelineHeader({ onZoomIn, onZoomOut, zoom }: TimelineHe
           </svg>
           <span>Auto Captions</span>
         </button>
+
+        {onUploadClick && (
+          <button
+            onClick={onUploadClick}
+            className="px-3 py-1.5 text-xs rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-600/40 transition-colors flex items-center gap-1.5"
+            title="Upload Video"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span>Upload</span>
+          </button>
+        )}
+
+        {onExportClick && (
+          <button
+            onClick={onExportClick}
+            className="px-3 py-1.5 text-xs rounded bg-green-600/20 hover:bg-green-600/30 text-green-300 border border-green-600/40 transition-colors flex items-center gap-1.5"
+            title="Export Video"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export</span>
+          </button>
+        )}
       </div>
 
       <div className="flex-1" />

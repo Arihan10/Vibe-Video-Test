@@ -1,0 +1,119 @@
+{
+  "final_transcript": "Bro, this shit is gonna be so chaotic. Here at Hack AI and Stan, and we have two, three hours left, and we have no idea what we're doing. is also God awful. Apart from weather and non working projects, we do have a lot of good food here. We had sushi today. Very nice. It's a very nice office. Going to go back to work. Oh, fuck. Sorry. Wait. Hopefully we get a working product up and going, we see how it goes.",
+  "timeline": [
+    {
+      "file": "clip_3",
+      "transcript": "Bro, this shit is gonna be so chaotic.",
+      "start": 1520,
+      "end": 3200,
+      "effects": [
+        {
+          "type": "zoom",
+          "at": 2600,
+          "word": "chaotic",
+          "scale": 1.2,
+          "duration": 300
+        }
+      ]
+    },
+    {
+      "file": "clip_0",
+      "transcript": "Here at Hack AI and Stan,",
+      "start": 160,
+      "end": 3520
+    },
+    {
+      "file": "clip_0",
+      "transcript": "and we have",
+      "start": 4560,
+      "end": 6200
+    },
+    {
+      "file": "clip_0",
+      "transcript": "two, three hours left,",
+      "start": 8160,
+      "end": 9680
+    },
+    {
+      "file": "clip_0",
+      "transcript": "and we have no idea what we're doing.",
+      "start": 10400,
+      "end": 12080,
+      "effects": [
+        {
+          "type": "zoom",
+          "at": 11000,
+          "word": "no",
+          "scale": 1.15,
+          "duration": 400
+        }
+      ]
+    },
+    {
+      "file": "clip_7",
+      "transcript": "is also God awful.",
+      "start": 200,
+      "end": 1920
+    },
+    {
+      "file": "clip_1",
+      "transcript": "Apart from weather and non working projects, we do have a lot of good food here.",
+      "start": 160,
+      "end": 5240,
+      "overlay": {
+        "file": "clip_3",
+        "start": 3200,
+        "end": 4880,
+        "at": 160
+      }
+    },
+    {
+      "file": "clip_1",
+      "transcript": "We had sushi today. Very nice.",
+      "start": 5240,
+      "end": 8160,
+      "overlay": {
+        "file": "clip_5",
+        "start": 640,
+        "end": 1920,
+        "at": 5240
+      }
+    },
+    {
+      "file": "clip_0",
+      "transcript": "It's a very nice office.",
+      "start": 12720,
+      "end": 13920,
+      "overlay": {
+        "file": "clip_8",
+        "start": 160,
+        "end": 1360,
+        "at": 12720
+      }
+    },
+    {
+      "file": "clip_2",
+      "transcript": "Going to go back to work. Oh, fuck. Sorry. Wait.",
+      "start": 160,
+      "end": 2400
+    },
+    {
+      "file": "clip_0",
+      "transcript": "Hopefully we get a working product up and going,",
+      "start": 17440,
+      "end": 21200,
+      "overlay": {
+        "file": "clip_4",
+        "start": 240,
+        "end": 1200,
+        "at": 18000
+      }
+    },
+    {
+      "file": "clip_0",
+      "transcript": "we see how it goes.",
+      "start": 24720,
+      "end": 25760
+    }
+  ]
+}

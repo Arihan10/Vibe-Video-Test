@@ -10,14 +10,22 @@ import TimelineLayer from './TimelineLayer';
 import Playhead from './Playhead';
 import EffectPropertiesModal from './EffectPropertiesModal';
 
-export default function Timeline() {
+interface TimelineProps {
+  onUploadClick?: () => void;
+  onExportClick?: () => void;
+}
+
+export default function Timeline({ onUploadClick, onExportClick }: TimelineProps) {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
   const {
     editData,
     selectedClipId,
+    selectedLayerId,
     selectedEffectId,
     selectClip,
     selectEffect,
+    selectLayer,
+    reorderLayer,
     updateClip,
     renameClip,
     updateEffect,
@@ -34,6 +42,7 @@ export default function Timeline() {
   const [zoom, setZoom] = useState(5.0); // Default zoom level (5.0 = 100% normalized)
   const [isDraggingDuration, setIsDraggingDuration] = useState(false);
   const [editingEffect, setEditingEffect] = useState<{ layerId: string; effect: Effect } | null>(null);
+  const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
 
   // Calculate virtual timeline duration (extend beyond current duration for infinite scroll)
   const maxClipEnd = Math.max(
@@ -74,6 +83,7 @@ export default function Timeline() {
   };
 
   const handleClipDrag = (layerId: string, clipId: string, newStart: number, newEnd: number) => {
+    console.log('🎯 Timeline.handleClipDrag called:', { layerId, clipId, newStart, newEnd });
     updateClip(layerId, clipId, {
       timelineStart: newStart,
       timelineEnd: newEnd,
@@ -336,6 +346,21 @@ export default function Timeline() {
     document.addEventListener('mouseup', handleMouseUp);
   };
 
+  const handleLayerDragStart = (layerId: string) => {
+    setDraggedLayerId(layerId);
+  };
+
+  const handleLayerDragOver = (layerId: string) => {
+    // Visual feedback is handled by isDragOver state in TimelineLayer
+  };
+
+  const handleLayerDrop = (targetLayerId: string, targetIndex: number) => {
+    if (draggedLayerId && draggedLayerId !== targetLayerId) {
+      reorderLayer(draggedLayerId, targetIndex);
+    }
+    setDraggedLayerId(null);
+  };
+
   const playheadPosition = (currentTime / virtualDuration) * 100;
 
   return (
@@ -346,7 +371,7 @@ export default function Timeline() {
         className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-gray-900'}`}
       />
       <div className="flex flex-col h-full overflow-hidden">
-        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} />
+        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} onUploadClick={onUploadClick} onExportClick={onExportClick} />
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto overflow-x-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900"
@@ -358,12 +383,14 @@ export default function Timeline() {
           <div className="relative" ref={timelineRef} style={{ minWidth: `${(virtualDuration * zoom / 450) * 100}%` }}>
             <TimeRuler duration={virtualDuration} onSeek={seek} rulerRef={rulerRef} zoom={zoom} />
             <div className="relative">
-              {editData.layers.map((layer) => (
+              {editData.layers.map((layer, index) => (
                 <TimelineLayer
                   key={layer.id}
                   layer={layer}
+                  layerIndex={index}
                   duration={virtualDuration}
                   selectedClipId={selectedClipId}
+                  selectedLayerId={selectedLayerId}
                   selectedEffectId={selectedEffectId}
                   onClipClick={(clipId) => handleClipClick(layer.id, clipId)}
                   onClipDrag={(clipId, newStart, newEnd) => handleClipDrag(layer.id, clipId, newStart, newEnd)}
@@ -376,6 +403,10 @@ export default function Timeline() {
                   onEffectDrag={(effectId, newStart, newEnd) => handleEffectDrag(layer.id, effectId, newStart, newEnd)}
                   onEffectResize={(effectId, newStart, newEnd) => handleEffectResize(layer.id, effectId, newStart, newEnd)}
                   onAudioUpdate={(clipId, audioProps) => handleAudioUpdate(layer.id, clipId, audioProps)}
+                  onLayerClick={(layerId) => selectLayer(layerId)}
+                  onLayerDragStart={handleLayerDragStart}
+                  onLayerDragOver={handleLayerDragOver}
+                  onLayerDrop={handleLayerDrop}
                 />
               ))}
               <div className="absolute top-0 bottom-0 left-36 right-0 pointer-events-none">

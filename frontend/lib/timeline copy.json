@@ -1,0 +1,162 @@
+{
+  "transcript": "Hey, guys. It's Sunday, and it's the third and last day of the Stand Store hackathon. You can kind feel it in the room. Everyone's filled with half with excitement and half with exhaustion. This hackathon is special because it's not about making a useless product that no one's ever going to use. It's about making a platform that video creators can help orchestrate their ideas easier than ever. I spent the weekend thinking about how painful video editing still is. For creators who just want to ship timelines, layers, audio tracks, Premiere Pro, it all adds friction. And that led my team to this idea of text first. AI assisted video editing. Instead of editing clips, you edit words, delete a sentence, the video cuts, split a thought, the clip splits video audio captions always stay in sync. Going into this weekend, the goal was simple. Build something that creators would actually use. Not a demo, not a concept, just something real. Walking out of this hackathon. I've got a prototype, clear product direction, and one of those rare feelings where, you know, the idea doesn't stop after the hackathon ends. Honestly, that's the best way to end a weekend.",
+
+  "timeline": [
+    {
+      "segment": "clip_6",
+      "text": "Hey, guys. It's Sunday, and it's the third and last day of the Stand Store hackathon.",
+      "in": {"word": "Hey,", "time": 1280},
+      "out": {"word": "hackathon.", "time": 5920}
+    },
+    {
+      "segment": "clip_6",
+      "text": "You can kind feel it in the room.",
+      "in": {"word": "You", "time": 6320},
+      "out": {"word": "room.", "time": 7760},
+      "overlay": {
+        "segment": "clip_0",
+        "in": 0,
+        "out": 1440,
+        "at": {"word": "feel", "time": 7000}
+      }
+    },
+    {
+      "segment": "clip_6",
+      "text": "Everyone's filled with half with excitement and half with exhaustion.",
+      "in": {"word": "Everyone's", "time": 8000},
+      "out": {"word": "exhaustion.", "time": 11440},
+      "overlay": {
+        "segment": "clip_8",
+        "in": 1360,
+        "out": 3280,
+        "at": {"word": "Everyone's", "time": 8000}
+      }
+    },
+    {
+      "segment": "clip_3",
+      "text": "This hackathon is special because it's not about making a useless product that no one's ever going to use.",
+      "in": {"word": "This", "time": 560},
+      "out": {"word": "use.", "time": 5600},
+      "effects": [
+        {
+          "type": "zoom",
+          "at": {"word": "special", "time": 1360},
+          "scale": 1.15,
+          "duration": 200
+        }
+      ]
+    },
+    {
+      "segment": "clip_3",
+      "text": "It's about making a platform that video creators can help orchestrate their ideas easier than ever.",
+      "in": {"word": "It's", "time": 5920},
+      "out": {"word": "ever.", "time": 14320},
+      "effects": [
+        {
+          "type": "zoom",
+          "at": {"word": "video", "time": 9040},
+          "scale": 1.2,
+          "duration": 250
+        }
+      ]
+    },
+    {
+      "segment": "clip_4",
+      "text": "I spent the weekend thinking about how painful video editing still is.",
+      "in": {"word": "I", "time": 400},
+      "out": {"word": "is.", "time": 4040}
+    },
+    {
+      "segment": "clip_4",
+      "text": "For creators who just want to ship timelines, layers, audio tracks, Premiere Pro, it all adds friction.",
+      "in": {"word": "For", "time": 4040},
+      "out": {"word": "friction.", "time": 10480},
+      "overlay": {
+        "segment": "clip_1",
+        "in": 1000,
+        "out": 4000,
+        "at": {"word": "timelines,", "time": 5920}
+      }
+    },
+    {
+      "segment": "clip_4",
+      "text": "And that led my team to this idea of text first. AI assisted video editing.",
+      "in": {"word": "And", "time": 10720},
+      "out": {"word": "editing.", "time": 15840},
+      "effects": [
+        {
+          "type": "zoom",
+          "at": {"word": "text", "time": 13120},
+          "scale": 1.2,
+          "duration": 300
+        }
+      ]
+    },
+    {
+      "segment": "clip_4",
+      "text": "Instead of editing clips, you edit words, delete a sentence, the video cuts, split a thought, the clip splits video audio captions always stay in sync.",
+      "in": {"word": "Instead", "time": 16880},
+      "out": {"word": "sync.", "time": 26960},
+      "effects": [
+        {
+          "type": "zoom",
+          "at": {"word": "words,", "time": 18960},
+          "scale": 1.15,
+          "duration": 200
+        },
+        {
+          "type": "zoom",
+          "at": {"word": "sync.", "time": 26600},
+          "scale": 1.2,
+          "duration": 250
+        }
+      ]
+    },
+    {
+      "segment": "clip_6",
+      "text": "Going into this weekend, the goal was simple.",
+      "in": {"word": "Going", "time": 17120},
+      "out": {"word": "simple.", "time": 19760}
+    },
+    {
+      "segment": "clip_6",
+      "text": "Build something that creators would actually use. Not a demo, not a concept, just something real.",
+      "in": {"word": "Build", "time": 21360},
+      "out": {"word": "real.", "time": 26880},
+      "effects": [
+        {
+          "type": "zoom",
+          "at": {"word": "real.", "time": 26520},
+          "scale": 1.25,
+          "duration": 300
+        }
+      ]
+    },
+    {
+      "segment": "clip_2",
+      "text": "Walking out of this hackathon. I've got a prototype, clear product direction, and one of those rare feelings where, you know, the idea doesn't stop after the hackathon ends.",
+      "in": {"word": "Walking", "time": 480},
+      "out": {"word": "ends.", "time": 8880},
+      "overlay": {
+        "segment": "clip_7",
+        "in": 0,
+        "out": 2500,
+        "at": {"word": "prototype,", "time": 2240}
+      }
+    },
+    {
+      "segment": "clip_2",
+      "text": "Honestly, that's the best way to end a weekend.",
+      "in": {"word": "Honestly,", "time": 9280},
+      "out": {"word": "weekend.", "time": 11600},
+      "effects": [
+        {
+          "type": "zoom_hold",
+          "at": {"word": "best", "time": 10280},
+          "scale": 1.15,
+          "duration": 800
+        }
+      ]
+    }
+  ]
+}

@@ -36,28 +36,44 @@ export async function initFFmpeg(): Promise<FFmpeg> {
   // Start initialization
   initializationPromise = (async () => {
     try {
+      console.log('[FFmpeg] Starting initialization...');
       const ffmpeg = new FFmpeg();
 
-      // Load FFmpeg core from npm package via CDN
-      // Using unpkg.com to serve @ffmpeg/core package files
-      const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
-
-      await ffmpeg.load({
-        coreURL: await toBlobURL(
-          `${baseURL}/ffmpeg-core.js`,
-          "text/javascript"
-        ),
-        wasmURL: await toBlobURL(
-          `${baseURL}/ffmpeg-core.wasm`,
-          "application/wasm"
-        ),
+      // Enable logging for debugging
+      ffmpeg.on('log', ({ message }) => {
+        console.log('[FFmpeg]', message);
       });
 
+      // Load FFmpeg core from CDN
+      // Using unpkg.com to serve @ffmpeg/core package files
+      const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
+
+      console.log('[FFmpeg] Loading core files from:', baseURL);
+
+      const coreURL = await toBlobURL(
+        `${baseURL}/ffmpeg-core.js`,
+        "text/javascript"
+      );
+      console.log('[FFmpeg] Core JS loaded');
+
+      const wasmURL = await toBlobURL(
+        `${baseURL}/ffmpeg-core.wasm`,
+        "application/wasm"
+      );
+      console.log('[FFmpeg] WASM loaded');
+
+      await ffmpeg.load({
+        coreURL,
+        wasmURL,
+      });
+
+      console.log('[FFmpeg] Initialization complete!');
       ffmpegInstance = ffmpeg;
       return ffmpeg;
     } catch (error) {
       // Reset promise on error so retry is possible
       initializationPromise = null;
+      console.error('[FFmpeg] Initialization failed:', error);
       throw new Error(
         `Failed to initialize FFmpeg: ${error instanceof Error ? error.message : String(error)}`
       );

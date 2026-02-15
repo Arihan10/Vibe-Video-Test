@@ -1,24 +1,36 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { PlayerProvider } from '@/contexts/PlayerContext';
-import { EditorProvider } from '@/contexts/EditorContext';
+import { EditorProvider, useEditor } from '@/contexts/EditorContext';
 import { usePlayer } from '@/contexts/PlayerContext';
 import SegmentDisplay from './SegmentDisplay';
 import VideoPreview from './VideoPreview';
 import AIAssistant from './ai/AIAssistant';
 import Timeline from './timeline/Timeline';
 import VideoUpload from './VideoUpload';
+import SimpleUpload from './SimpleUpload';
+import ExportDialog from './ExportDialog';
 import type { TranscriptData } from '@/lib/storage/transcripts';
 
 function StudioContent() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false); // Changed to false - using reese_recordings data
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [leftWidth, setLeftWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [rightWidth, setRightWidth] = useState(384); // 96 * 4 = 384px (w-96)
   const [isResizingLeft, setIsResizingLeft] = useState(false);
   const [isResizingRight, setIsResizingRight] = useState(false);
-  // const { editData, setEditData, setTranscript } = useEditor(); // TODO: Remove EditorContext later
-  const { setDuration } = usePlayer();
+  const { editData } = useEditor();
+  const { setDuration, setCurrentTime } = usePlayer();
+
+  // Sync duration from editor to player and move playhead to end of last clip
+  useEffect(() => {
+    if (editData.duration > 0) {
+      setDuration(editData.duration);
+      // Set currentTime to the end of the timeline
+      setCurrentTime(editData.duration);
+    }
+  }, [editData.duration, setDuration, setCurrentTime]);
 
   const handleLeftResize = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -103,28 +115,6 @@ function StudioContent() {
         {/* Center: Video preview */}
         <div className="flex-1 flex items-center justify-center p-8 min-w-0 relative">
           <VideoPreview />
-
-          {/* Upload Video Button - Floating */}
-          <button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="absolute top-4 right-4 flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-lg transition-all z-10"
-            title="Upload Video"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-              />
-            </svg>
-            Upload
-          </button>
         </div>
 
         {/* Right resize handle */}
@@ -140,22 +130,34 @@ function StudioContent() {
       </div>
 
       {/* Bottom: Timeline */}
-      <Timeline />
+      <Timeline
+        onUploadClick={() => setIsUploadModalOpen(true)}
+        onExportClick={() => setIsExportDialogOpen(true)}
+      />
 
       {/* Upload Modal */}
       {isUploadModalOpen && (
-        <VideoUpload
-          key="upload-modal"
-          endpoint="/api/v1/videos"
-          maxFiles={10}
-          maxSizeMB={500}
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          onVideoUploaded={handleVideoUploaded}
-          onTranscriptReady={handleTranscriptReady}
-          onAudioEnhanced={handleAudioEnhanced}
-        />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 p-6">
+            <button
+              onClick={() => setIsUploadModalOpen(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <h2 className="text-2xl font-bold mb-4">Upload Videos</h2>
+            <SimpleUpload />
+          </div>
+        </div>
       )}
+
+      {/* Export Dialog */}
+      <ExportDialog
+        isOpen={isExportDialogOpen}
+        onClose={() => setIsExportDialogOpen(false)}
+      />
     </div>
   );
 }

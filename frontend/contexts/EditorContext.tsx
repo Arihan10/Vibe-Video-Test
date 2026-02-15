@@ -21,7 +21,9 @@ interface EditorState {
   validateSegment: (segment: Segment) => { valid: boolean; message?: string };
   selectClip: (layerId: string | null, clipId: string | null) => void;
   selectEffect: (layerId: string | null, effectId: string | null) => void;
-  addLayer: (type: 'video' | 'effects') => void;
+  selectLayer: (layerId: string | null) => void;
+  addLayer: (type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => void;
+  reorderLayer: (layerId: string, newIndex: number) => void;
   addEffect: (layerId: string, effect: Effect) => void;
   updateEffect: (layerId: string, effectId: string, props: Partial<Effect>) => void;
   deleteEffect: (layerId: string, effectId: string) => void;
@@ -106,6 +108,7 @@ function convertZustandToEditData(
     sourceStart: seg.sourceStart,
     sourceEnd: seg.sourceEnd,
     type: 'video',
+    thumbnails: seg.thumbnails, // Preserve thumbnails!
   }));
 
   console.log('🔄 EditorContext conversion:', {
@@ -116,6 +119,12 @@ function convertZustandToEditData(
     mainClips: mainClips.length,
     brollClips: brollClips.length,
     outputLayers: layers.length
+  });
+
+  // Log timeline positions of main clips
+  console.log('🔄 Main clip timeline positions after conversion:');
+  mainClips.forEach((clip, i) => {
+    console.log(`  Clip ${i} (${clip.id}): ${clip.timelineStart?.toFixed(2)}s → ${clip.timelineEnd?.toFixed(2)}s`);
   });
 
   return {
@@ -149,6 +158,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const zustandClips = useEditorStore(state => state.clips);
   const zustandSegments = useEditorStore(state => state.segments);
   const zustandDuration = useEditorStore(state => state.duration);
+  const zustandUpdateClip = useEditorStore(state => state.updateClip);
 
   // Convert Zustand data to EditorContext format
   const [editData, setEditData] = useState<EditData>(() =>
@@ -165,16 +175,51 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
 
   // Update editData when Zustand store changes
   useEffect(() => {
-    console.log('📊 EditorContext syncing from Zustand store:', {
+    console.log('🔄🔄🔄 EditorContext syncing from Zustand store (THIS OVERWRITES LOCAL STATE):', {
       clips: zustandClips.length,
       segments: zustandSegments.length,
-      duration: zustandDuration
+      duration: zustandDuration,
+      firstClip: zustandClips[0],
     });
-    setEditData(convertZustandToEditData(zustandClips, zustandSegments, zustandDuration));
+
+    // Convert Zustand data to EditData
+    const newEditData = convertZustandToEditData(zustandClips, zustandSegments, zustandDuration);
+
+    // Preserve existing effects layers (they don't come from Zustand)
+    setEditData((prevData) => {
+      const existingEffectsLayers = prevData.layers.filter(l => l.type === 'effects');
+
+      if (existingEffectsLayers.length > 0) {
+        console.log('🔄 Preserving', existingEffectsLayers.length, 'effects layers');
+        return {
+          ...newEditData,
+          layers: [...newEditData.layers, ...existingEffectsLayers],
+        };
+      }
+
+      console.log('✅ EditorContext updated from Zustand');
+      return newEditData;
+    });
+
     setTranscript(convertZustandToTranscript(zustandSegments));
   }, [zustandClips, zustandSegments, zustandDuration]);
 
   const updateClip = useCallback((layerId: string, clipId: string, props: Partial<Clip>) => {
+    console.log('🔄 EditorContext.updateClip called:', { layerId, clipId, props });
+
+    // Update Zustand store if timeline positions changed
+    if (props.timelineStart !== undefined || props.timelineEnd !== undefined) {
+      console.log('📊 Updating Zustand store for clip:', clipId, {
+        timelineStart: props.timelineStart,
+        timelineEnd: props.timelineEnd,
+      });
+      zustandUpdateClip(clipId, {
+        timelineStart: props.timelineStart,
+        timelineEnd: props.timelineEnd,
+      });
+    }
+
+    // Also update local state for other properties (transform, opacity, etc.)
     setEditData((prevData) => ({
       ...prevData,
       layers: prevData.layers.map((layer) => {
@@ -188,7 +233,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     }));
-  }, []);
+  }, [zustandUpdateClip]);
 
   const renameClip = useCallback((layerId: string, oldId: string, newId: string) => {
     setEditData((prevData) => ({
@@ -271,19 +316,58 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setSelectedClipId(null);
   }, []);
 
-  const addLayer = useCallback((type: 'video' | 'effects') => {
+  const selectLayer = useCallback((layerId: string | null) => {
+    setSelectedLayerId(layerId);
+    setSelectedClipId(null);
+    setSelectedEffectId(null);
+  }, []);
+
+  const reorderLayer = useCallback((layerId: string, newIndex: number) => {
+    setEditData((prevData) => {
+      const layers = [...prevData.layers];
+      const currentIndex = layers.findIndex(l => l.id === layerId);
+
+      if (currentIndex === -1 || currentIndex === newIndex) {
+        return prevData;
+      }
+
+      // Remove layer from current position
+      const [movedLayer] = layers.splice(currentIndex, 1);
+
+      // Insert at new position
+      layers.splice(newIndex, 0, movedLayer);
+
+      // Update zIndex for all layers based on their new positions
+      const updatedLayers = layers.map((layer, index) => ({
+        ...layer,
+        zIndex: layers.length - index, // Higher index = higher zIndex
+      }));
+
+      console.log('🔄 Reordered layer', layerId, 'from index', currentIndex, 'to', newIndex);
+
+      return {
+        ...prevData,
+        layers: updatedLayers,
+      };
+    });
+  }, []);
+
+  const addLayer = useCallback((type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => {
     setEditData((prevData) => {
       const maxZIndex = Math.max(...prevData.layers.map(l => l.zIndex), 0);
       const layerCount = prevData.layers.filter(l => l.type === type).length;
+      const isCaptionsOnly = options?.captionsOnly ?? false;
+
       const newLayer: Layer = {
         id: `${type}_${layerCount + 1}`,
-        name: type === 'effects' ? `Effects ${layerCount + 1}` : `Video ${layerCount + 1}`,
+        name: isCaptionsOnly ? 'Captions' : (type === 'effects' ? `Effects ${layerCount + 1}` : `Video ${layerCount + 1}`),
         type,
         zIndex: maxZIndex + 1,
         clips: type === 'video' ? [] : undefined,
         effects: type === 'effects' ? [] : undefined,
         locked: false,
         visible: true,
+        captionsOnly: isCaptionsOnly,
       };
 
       return {
@@ -294,16 +378,26 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addEffect = useCallback((layerId: string, effect: Effect) => {
-    setEditData((prevData) => ({
-      ...prevData,
-      layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId || layer.type !== 'effects') return layer;
-        return {
-          ...layer,
-          effects: [...(layer.effects || []), effect],
-        };
-      }),
-    }));
+    setEditData((prevData) => {
+      const targetLayer = prevData.layers.find(l => l.id === layerId);
+
+      // Prevent non-caption effects from being added to caption-only layers
+      if (targetLayer?.captionsOnly && effect.type !== 'caption') {
+        console.warn(`⚠️ Cannot add ${effect.type} effect to captions-only layer. Only caption effects are allowed.`);
+        return prevData;
+      }
+
+      return {
+        ...prevData,
+        layers: prevData.layers.map((layer) => {
+          if (layer.id !== layerId || layer.type !== 'effects') return layer;
+          return {
+            ...layer,
+            effects: [...(layer.effects || []), effect],
+          };
+        }),
+      };
+    });
   }, []);
 
   const updateEffect = useCallback((layerId: string, effectId: string, props: Partial<Effect>) => {
@@ -414,28 +508,51 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const wrappedSetEditData = useCallback((data: EditData) => {
-    // Note: This is now a no-op or could sync back to Zustand if needed
-    console.warn('⚠️ setEditData called on EditorContext - this is read-only from timeline.json now');
     setEditData(data);
   }, []);
 
   const autoGenerateCaptions = useCallback((layerId: string, options?: CaptionGeneratorOptions) => {
-    // Generate caption effects from transcript
-    const captionEffects = generateCaptionsFromTranscript(transcript, layerId, options);
+    console.log('🎬 autoGenerateCaptions called for layer:', layerId);
+    console.log('📝 Transcript has', transcript.words.length, 'words');
 
-    // Add all caption effects to the specified layer
-    setEditData((prevData) => ({
-      ...prevData,
-      layers: prevData.layers.map((layer) => {
-        if (layer.id !== layerId || layer.type !== 'effects') return layer;
-        return {
-          ...layer,
-          effects: [...(layer.effects || []), ...captionEffects],
-        };
-      }),
-    }));
+    // Verify layer exists
+    setEditData((prevData) => {
+      const targetLayer = prevData.layers.find(l => l.id === layerId);
+      if (!targetLayer) {
+        console.error('❌ Layer not found:', layerId);
+        console.log('Available layers:', prevData.layers.map(l => ({ id: l.id, type: l.type, captionsOnly: l.captionsOnly })));
+        return prevData;
+      }
 
-    console.log(`✅ Generated ${captionEffects.length} auto-captions on layer ${layerId}`);
+      console.log('✅ Found target layer:', targetLayer.id, 'captionsOnly:', targetLayer.captionsOnly);
+
+      // Generate caption effects from transcript
+      const captionEffects = generateCaptionsFromTranscript(transcript, layerId, options);
+      console.log('📊 Generated', captionEffects.length, 'caption effects');
+
+      if (captionEffects.length === 0) {
+        console.warn('⚠️ No captions generated - transcript might be empty');
+        return prevData;
+      }
+
+      // Add all caption effects to the specified layer
+      const newData = {
+        ...prevData,
+        layers: prevData.layers.map((layer) => {
+          if (layer.id !== layerId || layer.type !== 'effects') return layer;
+          const updatedLayer = {
+            ...layer,
+            effects: [...(layer.effects || []), ...captionEffects],
+          };
+          console.log('✅ Updated layer', layer.id, 'with', captionEffects.length, 'captions. Total effects:', updatedLayer.effects?.length);
+          return updatedLayer;
+        }),
+      };
+
+      return newData;
+    });
+
+    console.log(`✅ autoGenerateCaptions complete`);
   }, [transcript]);
 
   const updateClipAudio = useCallback((layerId: string, clipId: string, audioProps: Partial<AudioProperties>) => {
@@ -584,7 +701,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     validateSegment,
     selectClip,
     selectEffect,
+    selectLayer,
     addLayer,
+    reorderLayer,
     addEffect,
     updateEffect,
     deleteEffect,
