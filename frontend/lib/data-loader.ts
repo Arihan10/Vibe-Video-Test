@@ -1,12 +1,11 @@
 /**
  * Data Loader
  *
- * Processes kenny_timeline.json + kenny_recordings.json (word timestamps)
+ * Processes backend_response.json (sequencing + metadata)
  * to generate unified state for the video editor.
  */
 
-import kennyRecordings from '@/lib/kenny_recordings.json';
-import timelineData from '@/lib/kenny_timeline.json';
+import backendResponse from '@/lib/backend_response.json';
 
 interface Word {
   text: string;
@@ -68,16 +67,16 @@ const CLIP_TO_VIDEO_MAP: Record<string, string> = {
  * Main function to load and process project data
  */
 export function loadProjectData(): ProjectData {
-  console.log('🚀🚀🚀 DATA LOADER STARTING - Kenny data files 🚀🚀🚀');
-  console.log('Timeline entries to process:', timelineData.timeline.length);
+  console.log('🚀🚀🚀 DATA LOADER STARTING - Backend Response 🚀🚀🚀');
+  console.log('Timeline entries to process:', backendResponse.sequencing.timeline.length);
 
   const clips: TimelineClip[] = [];
   const segments: Segment[] = [];
   let currentTimelinePosition = 0;
   let brollCounter = 0; // Counter for b-roll clip IDs
 
-  // Process each timeline entry from kenny_timeline.json
-  timelineData.timeline.forEach((entry: any, index: number) => {
+  // Process each timeline entry from backend_response.json
+  backendResponse.sequencing.timeline.forEach((entry: any, index: number) => {
     const fileId = entry.file; // e.g., "clip_3"
     const text = entry.transcript;
     const startTime = entry.start; // milliseconds in source video
@@ -102,8 +101,8 @@ export function loadProjectData(): ProjectData {
       hasOverlay: !!entry.overlay
     });
 
-    // Find the corresponding clip data in kenny_recordings.json
-    const clipData = kennyRecordings.results.find(
+    // Find the corresponding clip data in backend_response.json metadata
+    const clipData = backendResponse.metadata.results.find(
       (r: any) => r.clip_id === fileId
     );
 

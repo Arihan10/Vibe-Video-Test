@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useEditor } from '@/contexts/EditorContext';
+import { usePlayer } from '@/contexts/PlayerContext';
 import { getAllEffects } from '@/lib/effects-registry';
 import type { Effect, EffectType } from '@/lib/types';
 
@@ -9,7 +10,8 @@ export default function EffectsDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { editData, addEffect } = useEditor();
+  const { editData, addEffect, selectedClipId, selectedLayerId } = useEditor();
+  const { currentTime } = usePlayer();
 
   const allEffects = getAllEffects();
   const filteredEffects = allEffects.filter(effect =>
@@ -39,19 +41,33 @@ export default function EffectsDropdown() {
     };
   }, [isOpen]);
 
-  const handleAddEffect = (effectType: EffectType, layerId: string) => {
+  const handleAddEffect = (effectType: EffectType, layerId?: string) => {
     const effectDef = allEffects.find(e => e.type === effectType);
     if (!effectDef) return;
+
+    // Use provided layer or default to first effects layer
+    const targetLayerId = layerId || effectsLayers[0]?.id;
+    if (!targetLayerId) return;
+
+    // Get start time from selected clip or current playhead time
+    let startTime = currentTime;
+    if (selectedClipId && selectedLayerId) {
+      const selectedLayer = editData.layers.find(l => l.id === selectedLayerId);
+      const selectedClip = selectedLayer?.clips?.find(c => c.id === selectedClipId);
+      if (selectedClip) {
+        startTime = selectedClip.timelineStart;
+      }
+    }
 
     const newEffect: Effect = {
       id: `${effectType}_${Date.now()}`,
       type: effectType,
-      timelineStart: 0,
-      timelineEnd: 5, // Default 5 seconds
+      timelineStart: startTime,
+      timelineEnd: startTime + 5, // Default 5 seconds
       properties: { ...effectDef.defaultProperties },
     };
 
-    addEffect(layerId, newEffect);
+    addEffect(targetLayerId, newEffect);
     setIsOpen(false);
     setSearch('');
   };
@@ -101,40 +117,24 @@ export default function EffectsDropdown() {
           </div>
 
           {/* Effects list */}
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-80 overflow-y-auto py-1">
             {filteredEffects.length === 0 ? (
               <div className="p-4 text-center text-sm text-gray-500">
                 No effects found
               </div>
             ) : (
               filteredEffects.map((effect) => (
-                <div key={effect.type} className="border-b border-gray-800 last:border-b-0">
-                  <div className="px-3 py-2 bg-[#0f0f0f]/50">
-                    <div className="flex items-center gap-2 text-xs text-gray-400">
-                      <span>{effect.icon}</span>
-                      <span className="font-medium">{effect.name}</span>
-                      <span className="ml-auto px-2 py-0.5 rounded bg-gray-700/50 text-[10px]">
-                        {effect.category}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Layer selection */}
-                  <div className="px-3 py-1 bg-[#1a1a1a]">
-                    <div className="text-[10px] text-gray-500 mb-1">Add to layer:</div>
-                    <div className="flex flex-col gap-1">
-                      {effectsLayers.map((layer) => (
-                        <button
-                          key={layer.id}
-                          onClick={() => handleAddEffect(effect.type, layer.id)}
-                          className="px-2 py-1 text-xs text-left rounded hover:bg-gray-700/50 text-gray-300 transition-colors"
-                        >
-                          {layer.name || layer.id}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <button
+                  key={effect.type}
+                  onClick={() => handleAddEffect(effect.type)}
+                  className="w-full px-3 py-2 flex items-center gap-2 text-sm text-left hover:bg-gray-700/50 text-gray-300 transition-colors"
+                >
+                  <span className="text-base">{effect.icon}</span>
+                  <span>{effect.name}</span>
+                  <span className="ml-auto px-2 py-0.5 rounded bg-gray-700/50 text-[10px] text-gray-400">
+                    {effect.category}
+                  </span>
+                </button>
               ))
             )}
           </div>
