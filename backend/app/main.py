@@ -61,3 +61,5 @@ async def analyze_video(file: UploadFile = File(...)):
         await file.close()
 
     return result
+
+

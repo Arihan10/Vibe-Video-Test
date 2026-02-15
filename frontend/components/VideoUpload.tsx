@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { transcriptStorage, type TranscriptData } from "@/lib/storage/transcripts";
+import { AdobeVoiceEnhancer, extractAudioFromVideo, VoiceEnhancementError } from "@/lib/voice-enhancement";
 
 interface UploadedFile {
   id: string;
@@ -12,6 +13,9 @@ interface UploadedFile {
   duration?: number;
   transcript?: TranscriptData;
   transcriptProgress?: string;
+  enhancementStatus?: "idle" | "enhancing" | "enhanced" | "error";
+  enhancementProgress?: string;
+  enhancedAudioUrl?: string;
 }
 
 interface VideoUploadProps {
@@ -22,6 +26,7 @@ interface VideoUploadProps {
   onClose?: () => void;
   onVideoUploaded?: (file: File, duration: number, videoUrl: string) => void;
   onTranscriptReady?: (videoId: string, transcript: TranscriptData) => void;
+  onAudioEnhanced?: (videoId: string, enhancedAudioUrl: string) => void;
 }
 
 export default function VideoUpload({
@@ -32,6 +37,7 @@ export default function VideoUpload({
   onClose,
   onVideoUploaded,
   onTranscriptReady,
+  onAudioEnhanced,
 }: VideoUploadProps) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -152,7 +158,7 @@ export default function VideoUpload({
             id,
             file,
             preview,
-            status: "pending",
+            status: "success", // Changed from "pending" - skip backend upload for voice enhancement
             duration,
             url: videoUrl,
           });
@@ -177,14 +183,119 @@ export default function VideoUpload({
 
       if (newFiles.length > 0) {
         setFiles((prev) => [...prev, ...newFiles]);
-        // Auto-upload new files (transcription happens after upload)
-        newFiles.forEach((uploadFile) => {
-          uploadFileToEndpoint(uploadFile);
-        });
+        // Skip backend upload - files are ready for voice enhancement immediately
+        // Uncomment below if you want to enable backend upload + transcription:
+        // newFiles.forEach((uploadFile) => {
+        //   uploadFileToEndpoint(uploadFile);
+        // });
       }
     },
     [files.length, maxFiles, maxSizeMB]
   );
+
+  const enhanceAudio = async (uploadFile: UploadedFile) => {
+    console.log("[enhanceAudio] ========== ENHANCEMENT STARTED ==========");
+    console.log("[enhanceAudio] File:", uploadFile.file.name, "Size:", uploadFile.file.size);
+
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === uploadFile.id
+          ? { ...f, enhancementStatus: "enhancing", enhancementProgress: "Extracting audio from video..." }
+          : f
+      )
+    );
+
+    try {
+      console.log("[enhanceAudio] Starting audio extraction...");
+      // Extract audio from video
+      const audioFile = await extractAudioFromVideo(uploadFile.file);
+      console.log("[enhanceAudio] Audio extracted successfully:", audioFile.name, audioFile.size);
+
+      // Create Adobe client and enhance
+      console.log("[enhanceAudio] Creating Adobe Voice Enhancer client...");
+      const enhancer = new AdobeVoiceEnhancer();
+
+      console.log("[enhanceAudio] Starting Adobe enhancement process...");
+      const enhancedBlob = await enhancer.enhance(audioFile, (message) => {
+        console.log("[enhanceAudio] Progress update:", message);
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === uploadFile.id ? { ...f, enhancementProgress: message } : f
+          )
+        );
+      });
+
+      console.log("[enhanceAudio] Enhancement complete! Blob size:", enhancedBlob.size);
+
+      // Save to server (public/audios directory)
+      console.log("[enhanceAudio] Saving to server...");
+      const saveFormData = new FormData();
+      const enhancedFilename = `${uploadFile.file.name.replace(/\.[^/.]+$/, "")}_enhanced.wav`;
+      saveFormData.append('file', enhancedBlob, enhancedFilename);
+      saveFormData.append('filename', enhancedFilename);
+
+      const saveResponse = await fetch('/api/save-audio', {
+        method: 'POST',
+        body: saveFormData,
+      });
+
+      if (!saveResponse.ok) {
+        throw new Error('Failed to save enhanced audio to server');
+      }
+
+      const { url: publicUrl } = await saveResponse.json();
+      console.log("[enhanceAudio] Saved to:", publicUrl);
+
+      // Trigger download
+      console.log("[enhanceAudio] Triggering download...");
+      const a = document.createElement("a");
+      a.href = publicUrl;
+      a.download = enhancedFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                enhancementStatus: "enhanced",
+                enhancedAudioUrl: publicUrl, // Store public URL instead of blob URL
+                enhancementProgress: undefined,
+              }
+            : f
+        )
+      );
+
+      // Notify parent component that audio enhancement is complete
+      if (onAudioEnhanced) {
+        onAudioEnhanced(uploadFile.id, publicUrl);
+      }
+
+      console.log("[enhanceAudio] ========== ENHANCEMENT SUCCESS ==========");
+    } catch (error) {
+      console.error("[enhanceAudio] ========== ENHANCEMENT FAILED ==========");
+      console.error("[enhanceAudio] Enhancement error:", error);
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === uploadFile.id
+            ? {
+                ...f,
+                enhancementStatus: "error",
+                enhancementProgress: undefined,
+              }
+            : f
+        )
+      );
+
+      if (error instanceof VoiceEnhancementError) {
+        setError(`Voice enhancement failed: ${error.message}`);
+      } else {
+        setError(`Failed to enhance audio: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  };
 
   const transcribeVideo = async (uploadFile: UploadedFile) => {
     setFiles((prev) =>
@@ -255,6 +366,8 @@ export default function VideoUpload({
     }
   };
 
+  // Disabled backend upload - kept for future use if needed
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const uploadFileToEndpoint = async (uploadFile: UploadedFile) => {
     setFiles((prev) =>
       prev.map((f) =>
@@ -549,6 +662,59 @@ export default function VideoUpload({
                         d="M5 13l4 4L19 7"
                       />
                     </svg>
+                  </div>
+                )}
+
+                {/* Enhance Audio Button */}
+                {uploadFile.status === "success" && uploadFile.enhancementStatus !== "enhancing" && (
+                  <button
+                    onClick={() => enhanceAudio(uploadFile)}
+                    className="absolute top-2 left-2 bg-purple-500/90 backdrop-blur-sm text-white rounded-full p-1.5 hover:bg-purple-600 transition-colors shadow-lg z-10"
+                    title={uploadFile.enhancementStatus === "enhanced" ? "Audio enhanced" : "Enhance audio"}
+                    disabled={uploadFile.enhancementStatus === "enhanced"}
+                  >
+                    {uploadFile.enhancementStatus === "enhanced" ? (
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                )}
+
+                {/* Enhancement Progress Overlay */}
+                {uploadFile.enhancementStatus === "enhancing" && (
+                  <div className="absolute inset-0 bg-purple-900/75 flex flex-col items-center justify-center p-2 z-20">
+                    <div className="text-white text-sm mb-2 text-center">
+                      {uploadFile.enhancementProgress || "Enhancing audio..."}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full h-1 bg-gray-600 rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-500 animate-pulse" style={{ width: "100%" }} />
+                    </div>
                   </div>
                 )}
 
