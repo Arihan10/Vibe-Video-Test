@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { Layer, AudioProperties } from '@/lib/types';
 import TimelineClip from './TimelineClip';
 import TimelineEffect from './TimelineEffect';
@@ -7,6 +8,7 @@ import { useEditor } from '@/contexts/EditorContext';
 
 interface TimelineLayerProps {
   layer: Layer;
+  layerIndex: number;
   duration: number;
   selectedClipId: string | null;
   selectedEffectId: string | null;
@@ -21,10 +23,14 @@ interface TimelineLayerProps {
   onEffectResize: (effectId: string, newStart: number, newEnd: number) => void;
   onAudioUpdate: (clipId: string, audioProps: Partial<AudioProperties>) => void;
   onLayerClick: (layerId: string) => void;
+  onLayerDragStart: (layerId: string) => void;
+  onLayerDragOver: (layerId: string) => void;
+  onLayerDrop: (layerId: string, targetIndex: number) => void;
 }
 
 export default function TimelineLayer({
   layer,
+  layerIndex,
   duration,
   selectedClipId,
   selectedEffectId,
@@ -39,8 +45,12 @@ export default function TimelineLayer({
   onEffectResize,
   onAudioUpdate,
   onLayerClick,
+  onLayerDragStart,
+  onLayerDragOver,
+  onLayerDrop,
 }: TimelineLayerProps) {
   const { getSegment } = useEditor();
+  const [isDragOver, setIsDragOver] = useState(false);
   const isLayerSelected = selectedLayerId === layer.id;
 
   // Check if this is an A-roll layer (has audio)
@@ -70,16 +80,46 @@ export default function TimelineLayer({
     );
   };
 
+  const handleDragStart = (e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', layer.id);
+    onLayerDragStart(layer.id);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setIsDragOver(true);
+    onLayerDragOver(layer.id);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    onLayerDrop(layer.id, layerIndex);
+  };
+
   return (
     <div className="flex border-b border-gray-700">
       <div
-        className={`w-36 shrink-0 border-r flex items-center px-3 cursor-pointer transition-colors ${
-          isLayerSelected
+        draggable
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`w-36 shrink-0 border-r flex items-center px-3 cursor-move transition-colors ${
+          isDragOver
+            ? 'bg-blue-500/30 border-blue-400'
+            : isLayerSelected
             ? 'bg-blue-600/20 border-blue-500'
             : 'bg-[#1a1a1a] border-gray-700 hover:bg-[#252525]'
         }`}
         onClick={() => onLayerClick(layer.id)}
-        title={`Select ${layer.name || layer.id} layer`}
+        title={`Drag to reorder • Click to select ${layer.name || layer.id} layer`}
       >
         <div className="flex flex-col gap-1 flex-1">
           <div className="flex items-center gap-2">

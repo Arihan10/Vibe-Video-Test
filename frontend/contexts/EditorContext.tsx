@@ -23,6 +23,7 @@ interface EditorState {
   selectEffect: (layerId: string | null, effectId: string | null) => void;
   selectLayer: (layerId: string | null) => void;
   addLayer: (type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => void;
+  reorderLayer: (layerId: string, newIndex: number) => void;
   addEffect: (layerId: string, effect: Effect) => void;
   updateEffect: (layerId: string, effectId: string, props: Partial<Effect>) => void;
   deleteEffect: (layerId: string, effectId: string) => void;
@@ -295,6 +296,36 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setSelectedLayerId(layerId);
     setSelectedClipId(null);
     setSelectedEffectId(null);
+  }, []);
+
+  const reorderLayer = useCallback((layerId: string, newIndex: number) => {
+    setEditData((prevData) => {
+      const layers = [...prevData.layers];
+      const currentIndex = layers.findIndex(l => l.id === layerId);
+
+      if (currentIndex === -1 || currentIndex === newIndex) {
+        return prevData;
+      }
+
+      // Remove layer from current position
+      const [movedLayer] = layers.splice(currentIndex, 1);
+
+      // Insert at new position
+      layers.splice(newIndex, 0, movedLayer);
+
+      // Update zIndex for all layers based on their new positions
+      const updatedLayers = layers.map((layer, index) => ({
+        ...layer,
+        zIndex: layers.length - index, // Higher index = higher zIndex
+      }));
+
+      console.log('🔄 Reordered layer', layerId, 'from index', currentIndex, 'to', newIndex);
+
+      return {
+        ...prevData,
+        layers: updatedLayers,
+      };
+    });
   }, []);
 
   const addLayer = useCallback((type: 'video' | 'effects', options?: { captionsOnly?: boolean }) => {
@@ -650,6 +681,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     selectEffect,
     selectLayer,
     addLayer,
+    reorderLayer,
     addEffect,
     updateEffect,
     deleteEffect,
