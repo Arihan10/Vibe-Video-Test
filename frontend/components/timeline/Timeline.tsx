@@ -12,9 +12,10 @@ import EffectPropertiesModal from './EffectPropertiesModal';
 
 interface TimelineProps {
   onUploadClick?: () => void;
+  onExportClick?: () => void;
 }
 
-export default function Timeline({ onUploadClick }: TimelineProps) {
+export default function Timeline({ onUploadClick, onExportClick }: TimelineProps) {
   const { currentTime, duration, seek, isPlaying } = usePlayer();
   const {
     editData,
@@ -350,7 +351,7 @@ export default function Timeline({ onUploadClick }: TimelineProps) {
         className={`h-1 w-full cursor-ns-resize hover:bg-blue-500 transition-colors ${isResizing ? 'bg-blue-500' : 'bg-gray-900'}`}
       />
       <div className="flex flex-col h-full overflow-hidden">
-        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} onUploadClick={onUploadClick} />
+        <TimelineHeader onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} zoom={zoom} onUploadClick={onUploadClick} onExportClick={onExportClick} />
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto overflow-x-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900"

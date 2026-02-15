@@ -120,7 +120,10 @@ function StudioContent() {
       </div>
 
       {/* Bottom: Timeline */}
-      <Timeline onUploadClick={() => setIsUploadModalOpen(true)} />
+      <Timeline
+        onUploadClick={() => setIsUploadModalOpen(true)}
+        onExportClick={() => setIsExportDialogOpen(true)}
+      />
 
       {/* Upload Modal */}
       {isUploadModalOpen && (
@@ -136,6 +139,12 @@ function StudioContent() {
           onAudioEnhanced={handleAudioEnhanced}
         />
       )}
+
+      {/* Export Dialog */}
+      <ExportDialog
+        isOpen={isExportDialogOpen}
+        onClose={() => setIsExportDialogOpen(false)}
+      />
     </div>
   );
 }
